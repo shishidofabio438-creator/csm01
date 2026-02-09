@@ -28,7 +28,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Respon
   try {
     const { module_id, hospital_id, start_date, end_date, limit, offset } = req.query;
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
 
     // 验证日期范围
     if (start_date && end_date && typeof start_date === 'string' && typeof end_date === 'string') {
@@ -66,7 +66,7 @@ router.get('/module/:moduleId', authenticateToken, async (req: AuthenticatedRequ
   try {
     const { start_date, end_date, limit, offset } = req.query;
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
 
     // 验证日期范围
     if (start_date && end_date && typeof start_date === 'string' && typeof end_date === 'string') {

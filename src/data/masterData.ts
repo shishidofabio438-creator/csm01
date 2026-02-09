@@ -43,6 +43,20 @@ export const operationStatusOptions: OperationStatusOption[] = [
   { value: "未运营", label: "未运营", color: "bg-muted text-muted-foreground border-border", colorKey: "muted", isSystem: true },
 ];
 
+// 模块运营状态选项（模块级别）
+export const moduleStatusOptions = [
+  { value: "运营中", label: "运营中", color: "bg-success/10 text-success border-success/30" },
+  { value: "试运营", label: "试运营", color: "bg-success/10 text-success border-success/30" },
+  { value: "运营调试", label: "运营调试", color: "bg-success/10 text-success border-success/30" },
+  { value: "期初排查", label: "期初排查", color: "bg-primary/10 text-primary border-primary/30" },
+  { value: "实施交付", label: "实施交付", color: "bg-primary/10 text-primary border-primary/30" },
+  { value: "已立项", label: "已立项", color: "bg-muted text-muted-foreground border-border" },
+  { value: "暂停", label: "暂停", color: "bg-warning/10 text-warning border-warning/30" },
+  { value: "挂起", label: "挂起", color: "bg-warning/10 text-warning border-warning/30" },
+  { value: "运营回复-回复商务", label: "运营回复-回复商务", color: "bg-destructive/10 text-destructive border-destructive/30" },
+  { value: "运营回复-回复实施", label: "运营回复-回复实施", color: "bg-destructive/10 text-destructive border-destructive/30" },
+];
+
 // 国家选项（海外）
 export const countryOptions = [
   { value: "墨西哥", label: "墨西哥", type: "overseas" as const },

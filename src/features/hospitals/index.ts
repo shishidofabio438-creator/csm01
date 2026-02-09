@@ -14,8 +14,9 @@ export * from './data';
 export { hospitalApi } from './services';
 
 // Hooks导出
-export { useHospitals } from './hooks';
-export type { UseHospitalsReturn } from './hooks';
+// 注意: useHospitals 已统一使用 @/hooks/useDataService
+// export { useHospitals } from './hooks';
+// export type { UseHospitalsReturn } from './hooks';
 
 // 页面组件导出
 export { HospitalManagement } from './pages';

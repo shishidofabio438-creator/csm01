@@ -56,14 +56,15 @@ function MetricCard({ title, value, unit, trend, trendValue, description, icon }
 }
 
 export default function ProductModulesPage() {
-  const [selectedHospitalId, setSelectedHospitalId] = useState<string>("1");
+  const [selectedHospitalId, setSelectedHospitalId] = useState<string>("");
   const [selectedProductId, setSelectedProductId] = useState<string>("triage-system");
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [savedData, setSavedData] = useState<any[]>([]);
 
   // 使用API加载医院数据
-  const { data: hospitals = [], loading: hospitalsLoading } = useHospitals();
-  const selectedHospital = hospitals.find(p => p.id === selectedHospitalId);
+  const { data: hospitalsData, loading: hospitalsLoading } = useHospitals();
+  const hospitals = hospitalsData || [];
+  const selectedHospital = hospitals.find((p: any) => p.id === selectedHospitalId);
   const selectedProduct = getProductConfig(selectedProductId);
   const allProducts = getAllProducts();
 
@@ -108,10 +109,10 @@ export default function ProductModulesPage() {
                 <label className="text-base font-medium">选择医院</label>
                 <Select value={selectedHospitalId} onValueChange={setSelectedHospitalId}>
                   <SelectTrigger className="h-11 text-base">
-                    <SelectValue />
+                    <SelectValue placeholder="请选择医院" />
                   </SelectTrigger>
                   <SelectContent>
-                    {hospitals.map(project => (
+                    {hospitals.map((project: any) => (
                       <SelectItem key={project.id} value={project.id}>
                         {project.hospitalName}
                       </SelectItem>
@@ -125,7 +126,7 @@ export default function ProductModulesPage() {
                 <label className="text-base font-medium">选择产品</label>
                 <Select value={selectedProductId} onValueChange={setSelectedProductId}>
                   <SelectTrigger className="h-11 text-base">
-                    <SelectValue />
+                    <SelectValue placeholder="请选择产品" />
                   </SelectTrigger>
                   <SelectContent>
                     {allProducts.map(product => (
@@ -142,7 +143,7 @@ export default function ProductModulesPage() {
                 <label className="text-base font-medium">选择年份</label>
                 <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
                   <SelectTrigger className="h-11 text-base">
-                    <SelectValue />
+                    <SelectValue placeholder="请选择年份" />
                   </SelectTrigger>
                   <SelectContent>
                     {years.map(year => (

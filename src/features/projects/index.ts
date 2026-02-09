@@ -1,3 +1,3 @@
 // Projects 模块导出
 export { default as ProjectList } from './pages/ProjectList';
-export { default as ProjectDetail } from './pages/ProjectDetail';
+// 注意: ProjectDetail页面已移至 src/pages/ProjectDetail.tsx

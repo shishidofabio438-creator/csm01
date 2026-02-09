@@ -17,7 +17,7 @@ interface ModuleLike {
 
 // 获取综合状态
 export function getAggregatedStatus(modules: ModuleLike[]): AggregatedStatus {
-  if (modules.length === 0) return '未运营';
+  if (!modules || modules.length === 0) return '未运营';
 
   // 定义运营中的状态
   const operatingStatuses = ['运营中', '试运营', '运营调试', '日常运营'];
@@ -94,7 +94,7 @@ export const statusColorMap: Record<AggregatedStatus, StatusColorConfig> = {
 export function getProjectAcceptanceStatus(
   modules: ModuleLike[]
 ): ProjectAcceptanceStatus {
-  if (modules.length === 0) return 'not_accepted';
+  if (!modules || modules.length === 0) return 'not_accepted';
 
   // 兼容两种命名风格
   const acceptedCount = modules.filter(
@@ -133,6 +133,15 @@ export const acceptanceStatusConfig: Record<
 
 // 漏斗数据计算
 export function calculateFunnelData(modules: ModuleLike[]) {
+  if (!modules || modules.length === 0) {
+    return {
+      运营中: 0,
+      运营排期: 0,
+      运营暂停: 0,
+      '驳回/异常': 0,
+      未运营: 0,
+    };
+  }
   return {
     运营中: modules.filter((m) =>
       ['运营中', '试运营', '运营调试'].includes(m.status)

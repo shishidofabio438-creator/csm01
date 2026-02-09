@@ -1,5 +1,5 @@
-import { app, logger } from './app';
-import db from './database/connection';
+import { app, logger } from './app.js';
+import db from './database/connection.js';
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 

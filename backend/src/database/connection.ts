@@ -11,9 +11,7 @@ const db = knex({
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD ?? '',
     database: process.env.DB_NAME || 'hospital_db',
-    connectTimeout: parseInt(process.env.DB_CONNECTION_TIMEOUT || '2000'), // 连接超时 2 秒
-    waitForConnections: true,
-    connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT || '10'), // 连接池大小
+    connectTimeout: parseInt(process.env.DB_CONNECTION_TIMEOUT || '2000'),
   },
   pool: {
     min: parseInt(process.env.DB_POOL_MIN || '2'),

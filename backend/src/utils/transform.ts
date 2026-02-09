@@ -103,8 +103,10 @@ export function transformHospitalForApi(hospital: any): any {
     name: hospital.name || hospital.hospitalName,
     province: hospital.province,
     region: hospital.region,
-    managerId: hospital.manager_id,
-    managerName: hospital.manager_name,
+    manager: {
+      id: hospital.manager_id,
+      name: hospital.manager_name || '未分配',
+    },
     healthLevel: hospital.health_level,
     launchDate: hospital.launch_date,
     createdAt: hospital.created_at,

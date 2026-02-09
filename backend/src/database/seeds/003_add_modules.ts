@@ -16,13 +16,16 @@ export async function seed(knex: Knex): Promise<void> {
     return;
   }
 
-  // 模块定义
+  // 模块定义（与 module_field_configs 表中的模块名称保持一致）
   const moduleDefinitions = [
-    { name: '预问诊', description: '患者预问诊系统' },
-    { name: '分导诊', description: '智能分导诊系统' },
-    { name: '慧检', description: '智能检验系统' },
-    { name: '病历质控', description: '病历质量控制系统' },
-    { name: '智能随访', description: '患者随访管理系统' },
+    { name: '预问诊', description: '患者预问诊系统，支持科室入口点击、问询、完成预问诊等数据录入' },
+    { name: '分导诊', description: '智能分导诊系统，支持使用量、点击量、对话量、挂号量等数据录入' },
+    { name: '智慧检验', description: '智能检验系统，支持AI解读、转诊等数据录入' },
+    { name: '门诊病历生成', description: '门诊病历生成系统，支持病历使用量统计' },
+    { name: '住院病历质控', description: '住院病历质量控制系统，支持入院记录、首次病程、出院记录等数据录入' },
+    { name: '病情分析', description: '病情分析系统，支持疾病分析、用药记录、手术记录等数据录入' },
+    { name: '住院病历生成', description: '住院病历生成系统，支持入院记录、首程记录、出院记录、疾病证明书等数据录入' },
+    { name: 'AI总检', description: 'AI总检系统，支持总检报告生成、词条生成等数据录入' },
   ];
 
   // 模块状态选项

@@ -89,21 +89,21 @@ type NavItem = "modules" | "logs" | "weekly" | "bugs" | "timeentry";
 // 模拟运营日志数据 - 按项目存储
 const mockLogsData: Record<string, { id: string; date: string; content: string; operator: string; moduleName?: string }[]> = {
   "1": [
-    { id: "l1", date: "2025-01-27", content: "完成慧检模块季度复盘，数据表现良好", operator: "李华", moduleName: "慧检" },
+    { id: "l1", date: "2025-01-27", content: "完成智慧检验模块季度复盘，数据表现良好", operator: "李华", moduleName: "智慧检验" },
     { id: "l2", date: "2025-01-26", content: "协调IT部门解决预问诊接口响应慢问题", operator: "李华", moduleName: "预问诊" },
-    { id: "l3", date: "2025-01-25", content: "用户培训完成，反馈良好", operator: "李华", moduleName: "慧检" },
-    { id: "l4", date: "2025-01-24", content: "慧检报告模板更新上线", operator: "李华", moduleName: "慧检" },
+    { id: "l3", date: "2025-01-25", content: "用户培训完成，反馈良好", operator: "李华", moduleName: "智慧检验" },
+    { id: "l4", date: "2025-01-24", content: "智慧检验报告模板更新上线", operator: "李华", moduleName: "智慧检验" },
     { id: "l5", date: "2025-01-23", content: "预问诊流程优化方案确定", operator: "李华", moduleName: "预问诊" },
   ],
   "2": [
-    { id: "l6", date: "2025-01-26", content: "病历生成模块使用培训完成", operator: "陈强", moduleName: "病历生成" },
+    { id: "l6", date: "2025-01-26", content: "门诊病历生成模块使用培训完成", operator: "陈强", moduleName: "门诊病历生成" },
   ],
 };
 
 // 模拟周报数据
 const mockWeeklyReportsData: Record<string, { id: string; weekNumber: number; year: number; content: string; createdAt: string; author: string; status: "draft" | "submitted"; logs: string[] }[]> = {
   "1": [
-    { id: "w1", weekNumber: 3, year: 2025, content: "本周完成慧检模块优化，用户反馈良好。协调IT部门解决接口问题。", createdAt: "2025-01-19", author: "李华", status: "submitted", logs: ["l1", "l2"] },
+    { id: "w1", weekNumber: 3, year: 2025, content: "本周完成智慧检验模块优化，用户反馈良好。协调IT部门解决接口问题。", createdAt: "2025-01-19", author: "李华", status: "submitted", logs: ["l1", "l2"] },
     { id: "w2", weekNumber: 2, year: 2025, content: "协调IT部门解决接口问题，预问诊模块恢复正常", createdAt: "2025-01-12", author: "李华", status: "submitted", logs: [] },
   ],
 };
@@ -206,7 +206,7 @@ export default function DataEntry() {
         setModuleAcceptanceStatus(statuses);
       }
     }
-  }, [selectedProjectId]);
+  }, [selectedProjectId, projects]);
 
   // 医院搜索过滤（支持拼音首字母）
   const filteredProjects = useMemo(() => {
@@ -391,14 +391,14 @@ export default function DataEntry() {
     );
   }
 
-  const aggStatus = getAggregatedStatus(currentProject.modules);
-  const health = healthConfig[currentProject.healthLevel];
+  const aggStatus = getAggregatedStatus(currentProject?.modules || []);
+  const health = healthConfig[currentProject?.healthLevel || 'green'];
   const weekInfo = getCurrentWeekInfo();
   const canEdit = canEditWeeklyReport();
   const weeklyReports = mockWeeklyReportsData[currentProject.id] || [];
 
   // 为模块添加验收状态（使用本地状态）
-  const modulesWithAcceptance = currentProject.modules.map((m) => ({
+  const modulesWithAcceptance = (currentProject?.modules || []).map((m: any) => ({
     ...m,
     acceptanceStatus: moduleAcceptanceStatus[m.id] || m.acceptanceStatus || "not_started" as "accepted" | "pending" | "not_started",
   }));
@@ -988,7 +988,7 @@ export default function DataEntry() {
                   <SelectValue placeholder="选择模块（可选）" />
                 </SelectTrigger>
                 <SelectContent>
-                  {currentProject.modules.map((m) => (
+                  {(currentProject?.modules || []).map((m: any) => (
                     <SelectItem key={m.id} value={m.name}>
                       {m.name}
                     </SelectItem>
@@ -1063,7 +1063,7 @@ export default function DataEntry() {
                   <SelectValue placeholder="选择模块" />
                 </SelectTrigger>
                 <SelectContent>
-                  {currentProject.modules.map((m) => (
+                  {(currentProject?.modules || []).map((m: any) => (
                     <SelectItem key={m.id} value={m.name}>
                       {m.name}
                     </SelectItem>

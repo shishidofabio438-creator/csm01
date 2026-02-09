@@ -51,7 +51,7 @@ export const authorize = (allowedRoles: string[]) => {
     const hasRole = req.user.roles.some(role => allowedRoles.includes(role));
     if (!hasRole) {
       const clientIp = getClientIp(req);
-      logger.warn(`[SECURITY] Unauthorized role access: user ${req.user.userId} with roles ${req.user.roles.join(',')} tried to access ${req.path} from ${clientIp} at ${new Date().toISOString()}`);
+      logger.warn(`[SECURITY] Unauthorized role access: user ${req.user.id} with roles ${req.user.roles.join(',')} tried to access ${req.path} from ${clientIp} at ${new Date().toISOString()}`);
       res.status(403).json({ error: 'Insufficient permissions' });
       return;
     }
@@ -59,7 +59,7 @@ export const authorize = (allowedRoles: string[]) => {
     // 记录敏感操作
     if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
       const clientIp = getClientIp(req);
-      logger.info(`[AUDIT] Sensitive operation: user ${req.user.userId} performed ${req.method} on ${req.path} from ${clientIp} at ${new Date().toISOString()}`);
+      logger.info(`[AUDIT] Sensitive operation: user ${req.user.id} performed ${req.method} on ${req.path} from ${clientIp} at ${new Date().toISOString()}`);
     }
 
     next();
@@ -73,7 +73,7 @@ export const authorize = (allowedRoles: string[]) => {
  */
 export const generateAccessToken = (payload: AuthPayload): string => {
   const expiresIn = process.env.JWT_EXPIRES_IN || '24h';
-  return jwt.sign(payload, JWT_SECRET, { expiresIn });
+  return jwt.sign(payload as object, JWT_SECRET, { expiresIn } as jwt.SignOptions);
 };
 
 /**
@@ -87,7 +87,7 @@ export const generateRefreshToken = (payload: AuthPayload): string => {
     throw new Error('JWT_REFRESH_SECRET environment variable is not set. Please configure it in your .env file.');
   }
   const expiresIn = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
-  return jwt.sign(payload, refreshSecret, { expiresIn });
+  return jwt.sign(payload as object, refreshSecret, { expiresIn } as jwt.SignOptions);
 };
 
 /**

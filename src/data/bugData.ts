@@ -33,7 +33,7 @@ export const bugImportFormat = {
   optional: ["description", "priority"],
   example: {
     hospitalName: "上海长海医院",
-    moduleName: "慧检",
+    moduleName: "智慧检验",
     title: "报告显示异常",
     reporter: "张三",
     description: "可选描述",

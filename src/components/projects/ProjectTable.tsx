@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Eye, FileText, BarChart3, CheckCircle, Clock } from "lucide-react";
+import { Eye, FileText, Settings, CheckCircle, Clock } from "lucide-react";
 import type { Project } from "@/types/models";
 import { cn } from "@/lib/utils";
 import { ModulePopover } from "./ModulePopover";
@@ -196,7 +196,7 @@ export function ProjectTable({ projects }: ProjectTableProps) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => navigate(`/projects/${project.id}?tab=weekly`)}
+                        onClick={() => navigate(`/projects/${project.id}?nav=weekly`)}
                         className="h-8 px-2"
                       >
                         <FileText className="h-4 w-4 mr-1" />
@@ -205,11 +205,11 @@ export function ProjectTable({ projects }: ProjectTableProps) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => navigate(`/data-entry?project=${project.id}`)}
+                        onClick={() => navigate(`/projects/${project.id}?action=configure-modules`)}
                         className="h-8 px-2"
                       >
-                        <BarChart3 className="h-4 w-4 mr-1" />
-                        数据
+                        <Settings className="h-4 w-4 mr-1" />
+                        模块配置
                       </Button>
                     </div>
                   </td>

@@ -169,34 +169,68 @@ export class HospitalService {
   }
 
   /**
+   * 计算项目的验收状态（基于模块验收状态）
+   *
+   * 规则：
+   * - 无模块：未验收
+   * - 所有模块都已验收：已验收
+   * - 部分模块已验收：部分验收
+   * - 无模块已验收：未验收
+   */
+  getAggregatedAcceptanceStatus(modules: Module[]): 'accepted' | 'partial' | 'not_accepted' {
+    if (modules.length === 0) return 'not_accepted';
+
+    const acceptedCount = modules.filter(m => m.acceptance_status === 'accepted').length;
+
+    if (acceptedCount === modules.length) {
+      return 'accepted';
+    }
+
+    if (acceptedCount > 0) {
+      return 'partial';
+    }
+
+    return 'not_accepted';
+  }
+
+  /**
    * 计算医院的综合状态（基于模块状态）
    *
    * 规则：
    * - 无模块：未运营
-   * - 所有模块都是运营状态（运营中/试运营/运营调试）：运营中
+   * - 所有模块都是运营状态：运营中
    * - 部分模块是运营状态，部分是其他状态：部分运营中
    * - 有驳回/异常状态：驳回/异常
    * - 有暂停状态：运营暂停
    * - 有排期状态：运营排期
    * - 其他：未运营
    */
-  getAggregatedStatus(modules: Module[]): string {
+  getAggregatedStatus(modules: Module[], statusCategoryMap?: Map<string, string>): string {
     if (modules.length === 0) return '未运营';
 
-    // 定义运营中的状态
-    const operatingStatuses = ['运营中', '试运营', '运营调试'];
+    // 如果有状态分类映射，使用它；否则使用默认的硬编码映射
+    let categoryMap = statusCategoryMap;
+    if (!categoryMap) {
+      // 默认映射（与 operation_statuses 表中的数据一致）
+      categoryMap = new Map([
+        ['运营中', 'operating'],
+        ['试运营', 'operating'],
+        ['运营调试', 'operating'],
+        ['期初排查', 'scheduled'],
+        ['实施交付', 'scheduled'],
+        ['已立项', 'scheduled'],
+        ['暂停', 'paused'],
+        ['挂起', 'paused'],
+        ['运营回复-回复商务', 'rejected'],
+        ['运营回复-回复实施', 'rejected'],
+      ]);
+    }
 
     // 统计各类状态的模块数量
-    const operatingCount = modules.filter(m => operatingStatuses.includes(m.status)).length;
-    const rejectedCount = modules.filter(m =>
-      m.status === '运营回复-回复商务' || m.status === '运营回复-回复实施'
-    ).length;
-    const pausedCount = modules.filter(m =>
-      m.status === '暂停' || m.status === '挂起'
-    ).length;
-    const scheduledCount = modules.filter(m =>
-      m.status === '期初排查' || m.status === '实施交付' || m.status === '已立项'
-    ).length;
+    const operatingCount = modules.filter(m => categoryMap!.get(m.status) === 'operating').length;
+    const rejectedCount = modules.filter(m => categoryMap!.get(m.status) === 'rejected').length;
+    const pausedCount = modules.filter(m => categoryMap!.get(m.status) === 'paused').length;
+    const scheduledCount = modules.filter(m => categoryMap!.get(m.status) === 'scheduled').length;
 
     // 所有模块都在运营中
     if (operatingCount === modules.length) {
@@ -234,6 +268,7 @@ export class HospitalService {
     province?: string;
     health_level?: HealthLevel;
     status?: string;
+    acceptance_status?: string;
     search?: string;
     manager_id?: string;
     limit?: number;
@@ -291,6 +326,18 @@ export class HospitalService {
       modulesByHospital[m.hospital_id].push(m);
     });
 
+    // 预先获取状态分类映射，避免多次查询数据库
+    let statusCategoryMap: Map<string, string> | undefined;
+    try {
+      const statuses = await db('operation_statuses').select('value', 'category');
+      if (statuses && statuses.length > 0) {
+        statusCategoryMap = new Map(statuses.map((s: any) => [s.value, s.category]));
+      }
+    } catch (error) {
+      // 如果表不存在，使用默认映射
+      logger.warn('operation_statuses table not found, using default mapping');
+    }
+
     // 组装结果（使用camelCase格式）
     let result = hospitals.map(h => {
       // 格式化日期为 YYYY-MM-DD
@@ -302,7 +349,9 @@ export class HospitalService {
 
       const hospitalModules = modulesByHospital[h.id] || [];
       // 根据模块状态计算医院的聚合状态
-      const calculatedStatus = this.getAggregatedStatus(hospitalModules);
+      const calculatedStatus = this.getAggregatedStatus(hospitalModules, statusCategoryMap);
+      // 根据模块验收状态计算医院的聚合验收状态
+      const calculatedAcceptanceStatus = this.getAggregatedAcceptanceStatus(hospitalModules);
 
       return {
         id: h.id,
@@ -315,6 +364,7 @@ export class HospitalService {
         },
         healthLevel: h.health_level,
         operationStatus: calculatedStatus,
+        acceptanceStatus: calculatedAcceptanceStatus,
         launchDate: formattedLaunchDate,
         modules: hospitalModules.map(m => transformModuleForApi(m)),
         aggregatedStatus: calculatedStatus,
@@ -323,14 +373,23 @@ export class HospitalService {
       };
     });
 
-    // 按状态过滤
+    // 按运营状态过滤
     if (filters?.status && filters.status !== 'all') {
       result = result.filter(h => h.aggregatedStatus === filters.status);
     }
 
+    // 按验收状态过滤
+    if (filters?.acceptance_status && filters.acceptance_status !== 'all') {
+      result = result.filter(h => h.acceptanceStatus === filters.acceptance_status);
+    }
+
+    // 计算过滤后的总数
+    const hasFilters = (filters?.status && filters.status !== 'all') ||
+                       (filters?.acceptance_status && filters.acceptance_status !== 'all');
+
     return {
       hospitals: result,
-      total: filters?.status && filters.status !== 'all' ? result.length : Number(total?.count) || 0,
+      total: hasFilters ? result.length : Number(total?.count) || 0,
     };
   }
 }

@@ -192,7 +192,7 @@ export function FAQExcelImport({ onImport }: FAQExcelImportProps) {
     const BOM = "\uFEFF";
     const template = `标题,分类,模块,内容,标签
 预问诊模板配置说明,门诊,预问诊,配置步骤：1.进入管理后台；2.选择科室；3.编辑问题,预问诊,模板配置
-检验报告解读异常,检验,慧检,请先确认数据同步状态，清除缓存后重试,慧检,故障`;
+检验报告解读异常,检验,智慧检验,请先确认数据同步状态，清除缓存后重试,智慧检验,故障`;
     
     const blob = new Blob([BOM + template], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");

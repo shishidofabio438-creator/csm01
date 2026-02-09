@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Building2, Users, Layers, Activity, Settings, MapPin } from "lucide-react";
+import { Building2, Users, Layers, Activity, Settings, MapPin, Database } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { apiClient } from "@/services/api";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import UserManagement from "@/features/admin/pages/UserManagement";
 import RoleSettings from "@/features/admin/pages/RoleSettings";
 import OperationStatus from "@/features/admin/pages/OperationStatus";
 import RegionProvinceManagement from "@/features/admin/pages/RegionProvinceManagement";
+import ModuleFieldManagement from "@/features/admin/pages/ModuleFieldManagement";
 import type { DbRole, User } from "@/features/admin/types";
 
 export default function DataMaintenance() {
@@ -75,6 +76,25 @@ export default function DataMaintenance() {
     initializeData();
   }, []);
 
+  // 刷新用户列表
+  const refreshUsers = async () => {
+    try {
+      const usersFromDb = await apiClient.getUsers();
+      if (usersFromDb && usersFromDb.length > 0) {
+        const normalizedUsers = usersFromDb.map((user: any) => ({
+          ...user,
+          roles: user.roles.map((r: any) => r.name || r),
+          createdAt: user.created_at ? new Date(user.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        }));
+        setUsers(normalizedUsers as User[]);
+      } else {
+        setUsers([]);
+      }
+    } catch (error) {
+      console.error('Failed to refresh users:', error);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6 pt-12 lg:pt-0">
@@ -85,30 +105,41 @@ export default function DataMaintenance() {
         </div>
 
         <Tabs defaultValue="hospitals" className="space-y-4">
-          <TabsList className="h-12">
-            <TabsTrigger value="hospitals" className="gap-2 text-base px-4 py-2">
-              <Building2 className="h-5 w-5" />
-              医院管理
+          <TabsList className="h-auto p-1 grid grid-cols-4 lg:grid-cols-7 gap-1 w-full">
+            <TabsTrigger value="hospitals" className="gap-1.5 text-sm px-3 py-2">
+              <Building2 className="h-4 w-4" />
+              <span className="hidden sm:inline">医院管理</span>
+              <span className="sm:hidden">医院</span>
             </TabsTrigger>
-            <TabsTrigger value="modules" className="gap-2 text-base px-4 py-2">
-              <Layers className="h-5 w-5" />
-              模块管理
+            <TabsTrigger value="modules" className="gap-1.5 text-sm px-3 py-2">
+              <Layers className="h-4 w-4" />
+              <span className="hidden sm:inline">模块管理</span>
+              <span className="sm:hidden">模块</span>
             </TabsTrigger>
-            <TabsTrigger value="status" className="gap-2 text-base px-4 py-2">
-              <Activity className="h-5 w-5" />
-              运营状态
+            <TabsTrigger value="fields" className="gap-1.5 text-sm px-3 py-2">
+              <Database className="h-4 w-4" />
+              <span className="hidden sm:inline">字段配置</span>
+              <span className="sm:hidden">字段</span>
             </TabsTrigger>
-            <TabsTrigger value="users" className="gap-2 text-base px-4 py-2">
-              <Users className="h-5 w-5" />
-              人员权限
+            <TabsTrigger value="status" className="gap-1.5 text-sm px-3 py-2">
+              <Activity className="h-4 w-4" />
+              <span className="hidden sm:inline">运营状态</span>
+              <span className="sm:hidden">状态</span>
             </TabsTrigger>
-            <TabsTrigger value="roles" className="gap-2 text-base px-4 py-2">
-              <Settings className="h-5 w-5" />
-              角色设置
+            <TabsTrigger value="users" className="gap-1.5 text-sm px-3 py-2">
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">人员权限</span>
+              <span className="sm:hidden">人员</span>
             </TabsTrigger>
-            <TabsTrigger value="regions" className="gap-2 text-base px-4 py-2">
-              <MapPin className="h-5 w-5" />
-              区域省份
+            <TabsTrigger value="roles" className="gap-1.5 text-sm px-3 py-2">
+              <Settings className="h-4 w-4" />
+              <span className="hidden sm:inline">角色设置</span>
+              <span className="sm:hidden">角色</span>
+            </TabsTrigger>
+            <TabsTrigger value="regions" className="gap-1.5 text-sm px-3 py-2">
+              <MapPin className="h-4 w-4" />
+              <span className="hidden sm:inline">区域省份</span>
+              <span className="sm:hidden">区域</span>
             </TabsTrigger>
           </TabsList>
 
@@ -125,6 +156,11 @@ export default function DataMaintenance() {
             <ModuleManagement />
           </TabsContent>
 
+          {/* 模块字段配置 */}
+          <TabsContent value="fields">
+            <ModuleFieldManagement />
+          </TabsContent>
+
           {/* 运营状态维护 */}
           <TabsContent value="status">
             <OperationStatus />
@@ -135,6 +171,7 @@ export default function DataMaintenance() {
             <UserManagement
               allRoles={allRoles}
               dbRoles={dbRoles}
+              onUsersChange={refreshUsers}
             />
           </TabsContent>
 

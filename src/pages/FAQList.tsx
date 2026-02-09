@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -42,15 +42,14 @@ import {
   sortByUsefulness,
   getFAQStats 
 } from "@/data/faqData";
-import { 
-  getAllBugs,
-  getBugStats,
+import {
   priorityLabels,
   bugStatusLabels,
   type Bug as BugType,
   type BugStatus as BugStatusType,
   type BugPriority
 } from "@/data/bugData";
+import { useBugs } from "@/hooks/useDataService";
 import { mockModuleDefinitions } from "@/data/masterData";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -82,7 +81,17 @@ export default function FAQList() {
   const [moduleFilter, setModuleFilter] = useState<string>("all"); // 新增模块筛选
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [faqs, setFaqs] = useState<FAQItem[]>(mockFAQs);
-  const [bugs, setBugs] = useState<BugType[]>(getAllBugs());
+
+  // 使用 useBugs hook 获取 Bug 数据
+  const { data: bugsData } = useBugs();
+  const [bugs, setBugs] = useState<BugType[]>([]);
+
+  // 当 API 数据加载完成时，同步到本地状态
+  useEffect(() => {
+    if (Array.isArray(bugsData)) {
+      setBugs(bugsData);
+    }
+  }, [bugsData]);
   
   // Bug筛选状态
   const [bugHospitalFilter, setBugHospitalFilter] = useState<string>("all");
@@ -102,7 +111,13 @@ export default function FAQList() {
   const [faqModule, setFaqModule] = useState<string>("");
 
   const stats = useMemo(() => getFAQStats(faqs), [faqs]);
-  const bugStats = useMemo(() => getBugStats(), [bugs]);
+  const bugStats = useMemo(() => ({
+    total: bugs.length,
+    open: bugs.filter(b => b.status === 'open').length,
+    inProgress: bugs.filter(b => b.status === 'in_progress').length,
+    resolved: bugs.filter(b => b.status === 'resolved').length,
+    convertedToFaq: bugs.filter(b => b.status === 'converted_to_faq').length,
+  }), [bugs]);
 
   // 获取模块名称列表
   const moduleNames = useMemo(() => mockModuleDefinitions.map(m => m.name), []);
@@ -168,7 +183,12 @@ export default function FAQList() {
 
   // 打开编辑Bug弹窗
   const openEditBug = (bug: BugType) => {
-    setEditingBug(bug);
+    // 如果处理人为空，自动填充当前登录用户的名称
+    const bugWithAssignee = {
+      ...bug,
+      assignee: bug.assignee || currentUser.name
+    };
+    setEditingBug(bugWithAssignee);
     setEditBugDialog(true);
   };
 

@@ -33,3 +33,16 @@ dist-ssr
 
 # Claude Code
 .claude/
+
+# AI Tools
+.qoder/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Backend specific
+backend/*.log
+backend/*.pid
+backend/database.sqlite

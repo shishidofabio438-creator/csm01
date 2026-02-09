@@ -17,7 +17,7 @@ export const checkHospitalAccess = async (
   }
 
   // 管理员可以访问所有医院
-  if (req.user.roles?.some((r: any) => r.name === 'admin')) {
+  if (req.user.roles?.includes('admin')) {
     return next();
   }
 
@@ -29,12 +29,12 @@ export const checkHospitalAccess = async (
     }
 
     // 区域负责人可以访问所属区域的医院
-    if (req.user.roles?.some((r: any) => r.name === 'manager') && req.user.region === hospital.region) {
+    if (req.user.roles?.includes('manager') && req.user.region === hospital.region) {
       return next();
     }
 
     // CSM只能访问自己负责的医院
-    if (req.user.roles?.some((r: any) => r.name === 'csm') && hospital.manager_id === req.user.id) {
+    if (req.user.roles?.includes('csm') && hospital.manager_id === req.user.id) {
       return next();
     }
 

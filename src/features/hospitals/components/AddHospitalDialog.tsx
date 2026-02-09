@@ -24,7 +24,8 @@ import { Plus, Search } from "lucide-react";
 import { regionOptions as regions } from "@/data/masterData";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useUsers, useModuleDefinitions } from "@/hooks/useDataService";
+import { useModuleDefinitions } from "@/hooks/useDataService";
+import { apiClient } from "@/services/api";
 
 // 从医院模块导入
 import type { Hospital } from "../types";
@@ -48,24 +49,48 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
   const [open, setOpen] = useState(false);
   const [provinceSearch, setProvinceSearch] = useState("");
   const [hospitalSearch, setHospitalSearch] = useState("");
+  const [users, setUsers] = useState<any[]>([]);
 
-  // 使用API加载用户和模块定义
-  const { data: allUsers } = useUsers();
+  // 使用API加载模块定义和医院列表
   const { data: moduleDefinitions } = useModuleDefinitions();
   const { data: hospitalsList } = useHospitals();
 
+  // 打开对话框时直接从API获取最新用户列表（绕过缓存）
+  useEffect(() => {
+    if (open) {
+      apiClient.getUsers().then((data) => {
+        console.log("Loaded users:", data);
+        setUsers(data || []);
+      }).catch((err) => {
+        console.error("Failed to load users:", err);
+      });
+    }
+  }, [open]);
+
   // 确保数据为数组（hook返回null时使用空数组）
-  const users = allUsers ?? [];
   const modules = moduleDefinitions ?? [];
   const hospitals = hospitalsList ?? [];
 
-  // CSM用户列表
-  const csmUsers = users.filter((u: any) =>
-    (u.roles || []).some((r: any) => r.name === "csm" || r.name === "manager")
-  );
+  // CSM用户列表 - 包含所有有 csm 或 manager 角色的用户
+  // 如果没有找到任何符合条件的用户，则显示所有用户
+  const csmUsers = useMemo(() => {
+    const filtered = users.filter((u: any) => {
+      const roles = u.roles || [];
+      return roles.some((r: any) => {
+        const roleName = typeof r === 'string' ? r : r.name;
+        return roleName === "csm" || roleName === "manager";
+      });
+    });
+
+    console.log("Filtered CSM users:", filtered);
+    console.log("All users:", users);
+
+    // 如果没有找到csm/manager用户，返回所有用户
+    return filtered.length > 0 ? filtered : users;
+  }, [users]);
 
   // 模拟当前登录用户（默认为CSM用户）
-  const loggedInUser = currentUser || csmUsers.find((u: any) => true) || { name: "李华", roles: ["csm"] as const, region: "华东区" };
+  const loggedInUser = currentUser || csmUsers.find((u: any) => true) || { id: "", name: "李华", roles: ["csm"] as const, region: "华东区" };
 
   const [formData, setFormData] = useState({
     projectCode: generateHospitalCode(),
@@ -75,7 +100,8 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
     country: "",
     province: "",
     region: "",
-    manager: loggedInUser.name,
+    managerId: (loggedInUser as any).id || "",
+    managerName: loggedInUser.name,
     selectedModules: [] as string[],
   });
 
@@ -84,10 +110,11 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
     if (open) {
       setFormData(prev => ({
         ...prev,
-        manager: loggedInUser.name,
+        managerId: (loggedInUser as any).id || "",
+        managerName: loggedInUser.name,
       }));
     }
-  }, [open, loggedInUser.name]);
+  }, [open, loggedInUser]);
 
   // 过滤省份选项（支持拼音搜索）
   const filteredProvinces = useMemo(() => {
@@ -121,6 +148,8 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
   const handleHospitalSelect = (hospitalId: string) => {
     const hospital = filteredHospitals.find((h: any) => h.id === hospitalId);
     if (hospital) {
+      // Find the manager user by name to get their ID
+      const managerUser = csmUsers.find((u: any) => u.name === hospital.manager);
       setFormData(prev => ({
         ...prev,
         hospitalId,
@@ -129,7 +158,8 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
         country: hospital.country || "",
         province: hospital.province,
         region: hospital.region,
-        manager: hospital.manager || loggedInUser.name,
+        managerId: managerUser?.id || "",
+        managerName: hospital.manager || loggedInUser.name,
       }));
     }
   };
@@ -145,7 +175,7 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
   };
 
   const handleSubmit = () => {
-    if (!formData.hospitalName || !formData.region || !formData.manager) {
+    if (!formData.hospitalName || !formData.region || !formData.managerId) {
       toast.error("请填写完整信息");
       return;
     }
@@ -162,7 +192,8 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
       country: formData.locationType === "overseas" ? formData.country : undefined,
       province: formData.locationType === "overseas" ? formData.country : formData.province,
       region: formData.region,
-      manager: formData.manager,
+      managerId: formData.managerId || null,
+      managerName: formData.managerName,
       operationStatus: "排期中",
       createdAt: new Date().toISOString().split("T")[0],
     };
@@ -183,7 +214,8 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
       country: "",
       province: "",
       region: "",
-      manager: loggedInUser.name,
+      managerId: (loggedInUser as any).id || "",
+      managerName: loggedInUser.name,
       selectedModules: [],
     });
     setProvinceSearch("");
@@ -366,15 +398,18 @@ export function AddHospitalDialog({ onAdd, triggerButton, currentUser }: AddHosp
           <div className="grid gap-2">
             <Label>运营负责人 *</Label>
             <Select
-              value={formData.manager}
-              onValueChange={(value) => setFormData({ ...formData, manager: value })}
+              value={formData.managerId}
+              onValueChange={(value) => {
+                const selectedUser = csmUsers.find((u: any) => u.id === value);
+                setFormData({ ...formData, managerId: value, managerName: selectedUser?.name || "" });
+              }}
             >
               <SelectTrigger>
                 <SelectValue placeholder="选择负责人" />
               </SelectTrigger>
               <SelectContent>
                 {csmUsers.map((user: any) => (
-                  <SelectItem key={user.id} value={user.name}>
+                  <SelectItem key={user.id} value={user.id}>
                     {user.name} ({user.region || "全区域"})
                   </SelectItem>
                 ))}

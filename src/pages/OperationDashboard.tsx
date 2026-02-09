@@ -7,14 +7,13 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart3, TrendingUp, Building2, Database, LineChart, PieChart } from "lucide-react";
-import { moduleTypes, calculateStats } from "@/data/mockData";
-import { useHospitals } from "@/hooks/useDataService";
+import { moduleTypes } from "@/data/mockData";
+import { useDashboard } from "@/hooks/useDashboard";
 import { useOperationalData, TimeDimension } from "@/hooks/useOperationalData";
 
 export default function OperationDashboard() {
   // 使用API加载医院数据
-  const { data: hospitals = [], loading: hospitalsLoading } = useHospitals();
-  const stats = calculateStats(hospitals);
+  const { stats, hospitals, loading: hospitalsLoading } = useDashboard();
   const [activeTab, setActiveTab] = useState("data");
   const [selectedTrendModule, setSelectedTrendModule] = useState<string>(moduleTypes[0]);
   const [trendDimension, setTrendDimension] = useState<TimeDimension>("week");

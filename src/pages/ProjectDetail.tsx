@@ -3,11 +3,11 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Building2, User, MapPin, AlertCircle, TrendingUp, Clock, Plus, Bug, FileText, Layers, CheckCircle, Pencil, ChevronRight, Calendar, ChevronDown, Check, X, MessageSquare, Timer, Loader2 } from "lucide-react";
+import { ArrowLeft, Building2, User, MapPin, AlertCircle, TrendingUp, Clock, Plus, Bug, FileText, Layers, CheckCircle, Pencil, ChevronRight, Calendar, ChevronDown, Check, X, MessageSquare, Timer, Loader2, Settings, ClipboardEdit } from "lucide-react";
 import { statusColorMap, getAggregatedStatus, getProjectAcceptanceStatus, acceptanceStatusConfig } from "@/utils/statusUtils";
 import { operationStatusOptions, type OperationStatus, regionOptions } from "@/data/masterData";
 import { weeklyReportStatusConfig, type WeeklyReportStatus } from "@/data/logsAndReports";
-import { apiClient } from "@/services/api";
+import { apiClient, ModuleFieldConfig, HospitalBaselineConfig } from "@/services/api";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { Module, HospitalWithModules, Bug as BugType, OperationLog } from "@/types/models";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useState, useMemo, useEffect } from "react";
 import { ModuleDataEntry } from "@/components/projects/ModuleDataEntry";
 import { TimeEntryForm } from "@/components/projects/TimeEntryForm";
+import { ConfigureModulesDialog } from "@/components/projects/ConfigureModulesDialog";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { format, startOfWeek, endOfWeek, isWithinInterval, isBefore, addDays } from "date-fns";
 import { zhCN } from "date-fns/locale";
 
@@ -93,50 +100,37 @@ function formatWeekRange(startDate: Date, endDate: Date) {
 // 导航项类型
 type NavItem = "modules" | "logs" | "weekly" | "bugs" | "timeentry";
 
-// 模拟运营日志数据
-const mockLogsData: Record<string, { id: string; date: string; content: string; operator: string; moduleName?: string }[]> = {
-  "1": [
-    { id: "l1", date: "2025-01-27", content: "完成慧检模块季度复盘，数据表现良好", operator: "李华", moduleName: "慧检" },
-    { id: "l2", date: "2025-01-26", content: "协调IT部门解决预问诊接口响应慢问题", operator: "李华", moduleName: "预问诊" },
-    { id: "l3", date: "2025-01-25", content: "用户培训完成，反馈良好", operator: "李华", moduleName: "慧检" },
-    { id: "l4", date: "2025-01-24", content: "慧检报告模板更新上线", operator: "李华", moduleName: "慧检" },
-    { id: "l5", date: "2025-01-23", content: "预问诊流程优化方案确定", operator: "李华", moduleName: "预问诊" },
-  ],
-};
-
-// 模拟周报数据（含审核状态）
-const mockWeeklyReportsData: Record<string, { 
-  id: string; 
-  weekNumber: number; 
-  year: number; 
-  content: string; 
-  createdAt: string; 
-  author: string; 
-  status: WeeklyReportStatus; 
-  logs: string[];
+// 周报类型
+interface WeeklyReport {
+  id: string;
+  weekNumber: number;
+  year: number;
+  content: string;
+  createdAt: string;
+  authorName: string;
+  status: WeeklyReportStatus;
   reviewerName?: string;
   reviewedAt?: string;
   reviewComment?: string;
-}[]> = {
-  "1": [
-    { id: "w1", weekNumber: 4, year: 2025, content: "本周完成慧检模块季度复盘，数据表现良好。协调IT部门解决预问诊接口响应慢问题。", createdAt: "2025-01-26", author: "李华", status: "submitted", logs: ["l1", "l2", "l3"] },
-    { id: "w2", weekNumber: 3, year: 2025, content: "本周完成慧检模块优化，用户反馈良好。", createdAt: "2025-01-19", author: "李华", status: "approved", logs: ["l1"], reviewerName: "陈强", reviewedAt: "2025-01-20 09:00", reviewComment: "工作内容详实，继续保持" },
-    { id: "w3", weekNumber: 2, year: 2025, content: "协调IT部门解决接口问题，预问诊模块恢复正常", createdAt: "2025-01-12", author: "李华", status: "rejected", logs: [], reviewerName: "陈强", reviewedAt: "2025-01-13 10:00", reviewComment: "请补充具体的数据指标和下周计划" },
-  ],
-};
+}
 
-// 模拟Bug数据
-const mockBugsData: Record<string, { id: string; title: string; priority: "high" | "medium" | "low"; status: "open" | "in_progress" | "resolved"; createdAt: string; moduleName?: string }[]> = {
-  "1": [
-    { id: "b1", title: "报告生成偶发超时", priority: "high", status: "open", createdAt: "2025-01-18", moduleName: "慧检" },
-    { id: "b2", title: "部分图片显示异常", priority: "medium", status: "in_progress", createdAt: "2025-01-10", moduleName: "慧检" },
-    { id: "b3", title: "流程中断问题", priority: "high", status: "resolved", createdAt: "2025-01-15", moduleName: "预问诊" },
-  ],
-};
+// Bug类型
+interface BugItem {
+  id: string;
+  title: string;
+  priority: "high" | "medium" | "low";
+  status: "open" | "in_progress" | "resolved";
+  createdAt: string;
+  moduleName?: string;
+}
 
-// 检查当前用户是否可以审核周报（区域负责人或管理员）
-function canReviewWeeklyReport(): boolean {
-  return currentUser.roles.includes("manager") || currentUser.roles.includes("admin");
+// 运营日志类型
+interface OperationLogItem {
+  id: string;
+  date: string;
+  content: string;
+  operator: string;
+  moduleName?: string;
 }
 
 export default function ProjectDetail() {
@@ -144,25 +138,202 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const defaultNav = searchParams.get("nav") as NavItem || "modules";
-  
-  const project = mockProjects.find(p => p.id === id);
+  const actionParam = searchParams.get("action");
+  const { currentUser } = useCurrentUser();
+
+  // 从API加载项目数据
+  const [project, setProject] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  // 运营日志（从API加载）
+  const [localLogs, setLocalLogs] = useState<OperationLogItem[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+
+  // 周报（从API加载）
+  const [localWeeklyReports, setLocalWeeklyReports] = useState<WeeklyReport[]>([]);
+  const [weeklyLoading, setWeeklyLoading] = useState(false);
+
+  // Bug列表（从API加载）
+  const [bugs, setBugs] = useState<BugItem[]>([]);
+  const [bugsLoading, setBugsLoading] = useState(false);
+
+  // 模块状态选项（从数据维护的运营状态API加载）
+  const [moduleStatusOptions, setModuleStatusOptions] = useState<Array<{
+    id: string;
+    value: string;
+    label: string;
+    color: string;
+    colorKey: string;
+  }>>([]);
+
+  // 加载模块状态选项（从数据维护的运营状态获取）
+  useEffect(() => {
+    const loadModuleStatuses = async () => {
+      try {
+        const statuses = await apiClient.getOperationStatuses();
+        setModuleStatusOptions(statuses);
+      } catch (error) {
+        console.error('Failed to load module statuses:', error);
+        // 如果加载失败，使用默认值
+        setModuleStatusOptions([
+          { id: '1', value: '运营中', label: '运营中', color: 'bg-success/20 text-success border-success/50', colorKey: 'success' },
+          { id: '2', value: '试运营', label: '试运营', color: 'bg-success/20 text-success border-success/50', colorKey: 'success' },
+          { id: '3', value: '运营调试', label: '运营调试', color: 'bg-success/20 text-success border-success/50', colorKey: 'success' },
+          { id: '4', value: '期初排查', label: '期初排查', color: 'bg-primary/20 text-primary border-primary/50', colorKey: 'primary' },
+          { id: '5', value: '实施交付', label: '实施交付', color: 'bg-primary/20 text-primary border-primary/50', colorKey: 'primary' },
+          { id: '6', value: '已立项', label: '已立项', color: 'bg-muted text-muted-foreground border-border', colorKey: 'muted' },
+          { id: '7', value: '暂停', label: '暂停', color: 'bg-warning/20 text-warning border-warning/50', colorKey: 'warning' },
+          { id: '8', value: '挂起', label: '挂起', color: 'bg-warning/20 text-warning border-warning/50', colorKey: 'warning' },
+          { id: '9', value: '运营回复-回复商务', label: '运营回复-回复商务', color: 'bg-destructive/20 text-destructive border-destructive/50', colorKey: 'destructive' },
+          { id: '10', value: '运营回复-回复实施', label: '运营回复-回复实施', color: 'bg-destructive/20 text-destructive border-destructive/50', colorKey: 'destructive' },
+        ]);
+      }
+    };
+    loadModuleStatuses();
+  }, []);
+
+  // 加载项目数据
+  useEffect(() => {
+    const loadProject = async () => {
+      if (!id) return;
+      try {
+        setLoading(true);
+        const response = await apiClient.getHospitalsWithModules();
+        const hospitals = response?.data || [];
+        const hospital = hospitals.find((h: any) => h.id === id);
+        if (hospital) {
+          setProject({
+            id: hospital.id,
+            hospitalName: hospital.name,
+            province: hospital.province,
+            region: hospital.region,
+            manager: hospital.manager,
+            healthLevel: hospital.healthLevel || 'green',
+            operationStatus: hospital.operationStatus,
+            launchDate: hospital.launchDate,
+            modules: hospital.modules?.map((m: any) => ({
+              id: m.id,
+              name: m.name,
+              status: m.status,
+              rejectReason: m.rejectReason,
+              startDate: m.startDate,
+              acceptanceStatus: m.acceptanceStatus,
+            })) || [],
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load project:', error);
+        toast.error('加载项目数据失败');
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadProject();
+  }, [id]);
+
+  // 加载运营日志
+  useEffect(() => {
+    const loadLogs = async () => {
+      if (!id) return;
+      try {
+        setLogsLoading(true);
+        const response = await apiClient.getOperationLogs(id);
+        const logs = (response.data || []).map((log: any) => ({
+          id: log.id,
+          date: log.date || log.createdAt?.split('T')[0],
+          content: log.content,
+          operator: log.operatorName || log.operator || '未知',
+          moduleName: log.moduleName,
+        }));
+        setLocalLogs(logs);
+      } catch (error) {
+        console.error('Failed to load operation logs:', error);
+      } finally {
+        setLogsLoading(false);
+      }
+    };
+    loadLogs();
+  }, [id]);
+
+  // 加载周报
+  useEffect(() => {
+    const loadWeeklyReports = async () => {
+      if (!id) return;
+      try {
+        setWeeklyLoading(true);
+        const response = await apiClient.getWeeklyReports(id);
+        const reports = (response.data || []).map((r: any) => ({
+          id: r.id,
+          weekNumber: r.weekNumber,
+          year: r.year,
+          content: r.content,
+          createdAt: r.createdAt?.split('T')[0] || r.createdAt,
+          authorName: r.authorName || '未知',
+          status: r.status as WeeklyReportStatus,
+          reviewerName: r.reviewerName,
+          reviewedAt: r.reviewedAt,
+          reviewComment: r.reviewComment,
+        }));
+        setLocalWeeklyReports(reports);
+      } catch (error) {
+        console.error('Failed to load weekly reports:', error);
+      } finally {
+        setWeeklyLoading(false);
+      }
+    };
+    loadWeeklyReports();
+  }, [id]);
+
+  // 加载Bug列表
+  useEffect(() => {
+    const loadBugs = async () => {
+      if (!id) return;
+      try {
+        setBugsLoading(true);
+        const response = await apiClient.getBugsByHospital(id);
+        const bugList = (response.data || []).map((b: any) => ({
+          id: b.id,
+          title: b.title,
+          priority: b.priority || 'medium',
+          status: b.status || 'open',
+          createdAt: b.createdAt?.split('T')[0] || b.createdAt,
+          moduleName: b.moduleName,
+        }));
+        setBugs(bugList);
+      } catch (error) {
+        console.error('Failed to load bugs:', error);
+      } finally {
+        setBugsLoading(false);
+      }
+    };
+    loadBugs();
+  }, [id]);
+
   const [activeNavItem, setActiveNavItem] = useState<NavItem>(defaultNav);
   const [selectedModule, setSelectedModule] = useState<string | null>(null);
   const [modulesExpanded, setModulesExpanded] = useState(true);
 
   // 运营状态编辑
-  const [operationStatus, setOperationStatus] = useState<OperationStatus>(
-    project ? getAggregatedStatus(project.modules) as OperationStatus : "运营中"
+  const [operationStatus, setOperationStatus] = useState<string>(
+    project?.operationStatus || "运营中"
   );
   const [acceptanceStatus, setAcceptanceStatus] = useState<"accepted" | "pending">("pending");
   const [editStatusDialog, setEditStatusDialog] = useState(false);
   const [editRegion, setEditRegion] = useState(project?.region || "");
   const [editManager, setEditManager] = useState(project?.manager.name || "");
 
+  // 当 project 加载后更新编辑状态
+  useEffect(() => {
+    if (project) {
+      setOperationStatus(project.operationStatus || "运营中");
+      setEditRegion(project.region || "");
+      setEditManager(project.manager?.name || "");
+    }
+  }, [project]);
+
   // 日志弹窗
   const [logDialog, setLogDialog] = useState(false);
   const [logForm, setLogForm] = useState({ content: "", module: "" });
-  const [localLogs, setLocalLogs] = useState<{ id: string; date: string; content: string; operator: string; moduleName?: string }[]>([]);
 
   // 周报弹窗
   const [weeklyReportDialog, setWeeklyReportDialog] = useState(false);
@@ -170,9 +341,8 @@ export default function ProjectDetail() {
 
   // 周报审核弹窗
   const [reviewDialog, setReviewDialog] = useState(false);
-  const [reviewingReport, setReviewingReport] = useState<{ id: string; content: string; author: string; weekNumber: number; year: number } | null>(null);
+  const [reviewingReport, setReviewingReport] = useState<{ id: string; content: string; authorName: string; weekNumber: number; year: number } | null>(null);
   const [reviewComment, setReviewComment] = useState("");
-  const [localWeeklyReports, setLocalWeeklyReports] = useState<typeof mockWeeklyReportsData["1"]>([]);
 
   // Bug弹窗
   const [bugDialog, setBugDialog] = useState(false);
@@ -182,19 +352,116 @@ export default function ProjectDetail() {
     priority: "medium" as "high" | "medium" | "low",
   });
 
-  // 初始化日志和周报数据
-  useEffect(() => {
-    if (id) {
-      setLocalLogs(mockLogsData[id] || []);
-      setLocalWeeklyReports(mockWeeklyReportsData[id] || []);
+  // 配置模块弹窗
+  const [configureModulesDialog, setConfigureModulesDialog] = useState(false);
+
+  // 数据初始化显示状态（使用医院基线数据）
+  const [showDataInit, setShowDataInit] = useState(false);
+  const [baselineData, setBaselineData] = useState<Record<string, any>>({});
+  const [fieldConfigsByCategory, setFieldConfigsByCategory] = useState<Record<string, HospitalBaselineConfig[]>>({});
+  const [baselineLoading, setBaselineLoading] = useState(false);
+  const [baselineSaving, setBaselineSaving] = useState(false);
+
+  // 加载医院基线数据和字段配置
+  const loadBaselineData = async () => {
+    if (!id) return;
+    setBaselineLoading(true);
+    try {
+      // 加载医院基线数据
+      const hospitalBaseline = await apiClient.getHospitalBaselineData(id);
+      setBaselineData(hospitalBaseline?.data || {});
+
+      // 加载按分类分组的字段配置
+      const configs = await apiClient.getHospitalBaselineConfigsGrouped();
+      setFieldConfigsByCategory(configs);
+    } catch (error) {
+      console.error('Failed to load baseline data:', error);
+      toast.error("加载基线数据失败");
+    } finally {
+      setBaselineLoading(false);
     }
-  }, [id]);
+  };
+
+  // 保存医院基线数据
+  const saveBaselineData = async () => {
+    if (!id) return;
+    setBaselineSaving(true);
+    try {
+      // 检查是否有任何非空值
+      const hasValue = Object.values(baselineData).some(v => v !== undefined && v !== null && v !== '' && v !== 0);
+      if (hasValue) {
+        await apiClient.saveHospitalBaselineData(id, baselineData);
+        toast.success("基线数据已保存");
+        setShowDataInit(false);
+      } else {
+        toast.warning("请至少填写一个字段");
+      }
+    } catch (error) {
+      console.error('Failed to save baseline data:', error);
+      toast.error("保存失败");
+    } finally {
+      setBaselineSaving(false);
+    }
+  };
+
+  // 当显示数据初始化时加载数据
+  useEffect(() => {
+    if (showDataInit && id) {
+      loadBaselineData();
+    }
+  }, [showDataInit, id]);
+
+  // 响应 URL 参数打开模块配置对话框
+  useEffect(() => {
+    if (actionParam === 'configure-modules' && project) {
+      setConfigureModulesDialog(true);
+    }
+  }, [actionParam, project]);
+
+  // 刷新项目数据
+  const refreshProject = async () => {
+    if (!id) return;
+    try {
+      const response = await apiClient.getHospitalsWithModules();
+      const hospitals = response?.data || [];
+      const hospital = hospitals.find((h: any) => h.id === id);
+      if (hospital) {
+        setProject({
+          id: hospital.id,
+          hospitalName: hospital.name,
+          province: hospital.province,
+          region: hospital.region,
+          manager: hospital.manager,
+          healthLevel: hospital.healthLevel || 'green',
+          operationStatus: hospital.operationStatus,
+          launchDate: hospital.launchDate,
+          modules: hospital.modules?.map((m: any) => ({
+            id: m.id,
+            name: m.name,
+            status: m.status,
+            rejectReason: m.rejectReason,
+            startDate: m.startDate,
+            acceptanceStatus: m.acceptanceStatus,
+          })) || [],
+        });
+      }
+    } catch (error) {
+      console.error('Failed to refresh project:', error);
+    }
+  };
+
+  // 检查当前用户是否可以审核周报
+  const canReviewWeeklyReport = () => {
+    if (!currentUser) return false;
+    const roles = currentUser.roles?.map((r: any) => typeof r === 'string' ? r : r.name) || [];
+    return roles.includes("manager") || roles.includes("admin");
+  };
 
   // 获取当前周的日志（周一到周五）
   const currentWeekLogs = useMemo(() => {
     const { startDate } = getCurrentWeekInfo();
     const friday = addDays(startDate, 4);
-    
+
     return localLogs.filter(log => {
       const logDate = new Date(log.date);
       return isWithinInterval(logDate, { start: startDate, end: friday });
@@ -212,24 +479,35 @@ export default function ProjectDetail() {
     setLogDialog(true);
   };
 
-  const handleSubmitLog = () => {
+  const handleSubmitLog = async () => {
     if (!logForm.content.trim()) {
       toast.error("请输入日志内容");
       return;
     }
-    
-    const newLog = {
-      id: `l_${Date.now()}`,
-      date: format(new Date(), "yyyy-MM-dd"),
-      content: logForm.content,
-      operator: "当前用户",
-      moduleName: logForm.module,
-    };
-    
-    setLocalLogs(prev => [newLog, ...prev]);
-    toast.success("日志已添加");
-    setLogDialog(false);
-    setLogForm({ content: "", module: "" });
+    if (!id) return;
+
+    try {
+      const response = await apiClient.createOperationLog(id, {
+        content: logForm.content,
+        module_name: logForm.module || null,
+      });
+
+      const newLog: OperationLogItem = {
+        id: response.data?.id || `l_${Date.now()}`,
+        date: format(new Date(), "yyyy-MM-dd"),
+        content: logForm.content,
+        operator: currentUser?.name || "当前用户",
+        moduleName: logForm.module,
+      };
+
+      setLocalLogs(prev => [newLog, ...prev]);
+      toast.success("日志已添加");
+      setLogDialog(false);
+      setLogForm({ content: "", module: "" });
+    } catch (error) {
+      console.error('Failed to create operation log:', error);
+      toast.error("添加日志失败");
+    }
   };
 
   const handleOpenWeeklyReport = () => {
@@ -241,37 +519,49 @@ export default function ProjectDetail() {
     setWeeklyReportDialog(true);
   };
 
-  const handleSubmitWeeklyReport = () => {
+  const handleSubmitWeeklyReport = async () => {
     if (!weeklyReportContent.trim()) {
       toast.error("请输入周报内容");
       return;
     }
+    if (!id) return;
+
     const { weekNumber, year } = getCurrentWeekInfo();
-    
-    // 添加到本地周报列表，状态为待审核
-    const newReport = {
-      id: `w_${Date.now()}`,
-      weekNumber,
-      year,
-      content: weeklyReportContent,
-      createdAt: format(new Date(), "yyyy-MM-dd"),
-      author: currentUser.name,
-      status: "submitted" as WeeklyReportStatus,
-      logs: currentWeekLogs.map(l => l.id),
-    };
-    
-    setLocalWeeklyReports(prev => [newReport, ...prev]);
-    toast.success(`第 ${weekNumber} 周周报已提交，等待区域负责人审核`);
-    setWeeklyReportDialog(false);
-    setWeeklyReportContent("");
+
+    try {
+      const response = await apiClient.createWeeklyReport(id, {
+        year,
+        week_number: weekNumber,
+        content: weeklyReportContent,
+        status: 'submitted',
+      });
+
+      const newReport: WeeklyReport = {
+        id: response.id || `w_${Date.now()}`,
+        weekNumber,
+        year,
+        content: weeklyReportContent,
+        createdAt: format(new Date(), "yyyy-MM-dd"),
+        authorName: currentUser?.name || "当前用户",
+        status: "submitted" as WeeklyReportStatus,
+      };
+
+      setLocalWeeklyReports(prev => [newReport, ...prev]);
+      toast.success(`第 ${weekNumber} 周周报已提交，等待区域负责人审核`);
+      setWeeklyReportDialog(false);
+      setWeeklyReportContent("");
+    } catch (error: any) {
+      console.error('Failed to create weekly report:', error);
+      toast.error(error.response?.data?.error || "提交周报失败");
+    }
   };
 
   // 打开审核弹窗
-  const handleOpenReview = (report: typeof localWeeklyReports[0]) => {
+  const handleOpenReview = (report: WeeklyReport) => {
     setReviewingReport({
       id: report.id,
       content: report.content,
-      author: report.author,
+      authorName: report.authorName,
       weekNumber: report.weekNumber,
       year: report.year,
     });
@@ -280,61 +570,106 @@ export default function ProjectDetail() {
   };
 
   // 审核通过
-  const handleApproveReport = () => {
+  const handleApproveReport = async () => {
     if (!reviewingReport) return;
-    
-    setLocalWeeklyReports(prev => prev.map(r => 
-      r.id === reviewingReport.id 
-        ? { 
-            ...r, 
-            status: "approved" as WeeklyReportStatus,
-            reviewerName: currentUser.name,
-            reviewedAt: format(new Date(), "yyyy-MM-dd HH:mm"),
-            reviewComment: reviewComment || "审核通过",
-          } 
-        : r
-    ));
-    
-    toast.success("周报已审核通过");
-    setReviewDialog(false);
-    setReviewingReport(null);
-    setReviewComment("");
+
+    try {
+      await apiClient.reviewWeeklyReport(reviewingReport.id, {
+        status: 'approved',
+        review_comment: reviewComment || "审核通过",
+      });
+
+      setLocalWeeklyReports(prev => prev.map(r =>
+        r.id === reviewingReport.id
+          ? {
+              ...r,
+              status: "approved" as WeeklyReportStatus,
+              reviewerName: currentUser?.name,
+              reviewedAt: format(new Date(), "yyyy-MM-dd HH:mm"),
+              reviewComment: reviewComment || "审核通过",
+            }
+          : r
+      ));
+
+      toast.success("周报已审核通过");
+      setReviewDialog(false);
+      setReviewingReport(null);
+      setReviewComment("");
+    } catch (error) {
+      console.error('Failed to approve weekly report:', error);
+      toast.error("审核失败");
+    }
   };
 
   // 审核驳回
-  const handleRejectReport = () => {
+  const handleRejectReport = async () => {
     if (!reviewingReport) return;
     if (!reviewComment.trim()) {
       toast.error("请填写驳回原因");
       return;
     }
-    
-    setLocalWeeklyReports(prev => prev.map(r => 
-      r.id === reviewingReport.id 
-        ? { 
-            ...r, 
-            status: "rejected" as WeeklyReportStatus,
-            reviewerName: currentUser.name,
-            reviewedAt: format(new Date(), "yyyy-MM-dd HH:mm"),
-            reviewComment,
-          } 
-        : r
-    ));
-    
-    toast.success("周报已驳回");
-    setReviewDialog(false);
-    setReviewingReport(null);
-    setReviewComment("");
+
+    try {
+      await apiClient.reviewWeeklyReport(reviewingReport.id, {
+        status: 'rejected',
+        review_comment: reviewComment,
+      });
+
+      setLocalWeeklyReports(prev => prev.map(r =>
+        r.id === reviewingReport.id
+          ? {
+              ...r,
+              status: "rejected" as WeeklyReportStatus,
+              reviewerName: currentUser?.name,
+              reviewedAt: format(new Date(), "yyyy-MM-dd HH:mm"),
+              reviewComment,
+            }
+          : r
+      ));
+
+      toast.success("周报已驳回");
+      setReviewDialog(false);
+      setReviewingReport(null);
+      setReviewComment("");
+    } catch (error) {
+      console.error('Failed to reject weekly report:', error);
+      toast.error("驳回失败");
+    }
   };
 
-  const handleSubmitBug = () => {
+  const handleSubmitBug = async () => {
     if (!bugForm.title.trim() || !bugForm.module) {
       toast.error("请填写完整信息");
       return;
     }
-    toast.success("Bug已提交");
-    setBugDialog(false);
-    setBugForm({ title: "", module: "", priority: "medium" });
+    if (!id) return;
+
+    try {
+      const response = await apiClient.createBug({
+        hospital_id: id,
+        title: bugForm.title,
+        module_name: bugForm.module,
+        priority: bugForm.priority,
+        status: 'open',
+      });
+
+      const newBug: BugItem = {
+        id: response.data?.id || `b_${Date.now()}`,
+        title: bugForm.title,
+        priority: bugForm.priority,
+        status: 'open',
+        createdAt: format(new Date(), "yyyy-MM-dd"),
+        moduleName: bugForm.module,
+      };
+
+      setBugs(prev => [newBug, ...prev]);
+      toast.success("Bug已提交");
+      setBugDialog(false);
+      setBugForm({ title: "", module: "", priority: "medium" });
+    } catch (error) {
+      console.error('Failed to create bug:', error);
+      toast.error("提交Bug失败");
+    }
   };
 
   const handleSaveStatus = () => {
@@ -351,6 +686,17 @@ export default function ProjectDetail() {
     { key: "bugs", label: "Bug列表", icon: Bug },
   ];
 
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center h-96">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="text-muted-foreground mt-2">加载中...</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   if (!project) {
     return (
       <DashboardLayout>
@@ -364,21 +710,19 @@ export default function ProjectDetail() {
     );
   }
 
-  const aggStatus = getAggregatedStatus(project.modules);
-  const health = healthConfig[project.healthLevel];
+  const aggStatus = getAggregatedStatus(project.modules || []);
+  const health = healthConfig[project.healthLevel] || healthConfig.green;
   const weekInfo = getCurrentWeekInfo();
   const canEdit = canEditWeeklyReport();
-  // weeklyReports变量已被localWeeklyReports替代
-  const bugs = mockBugsData[project.id] || [];
 
-  // 为模块添加验收状态（使用mockData中的真实数据）
-  const modulesWithAcceptance = project.modules.map((m) => ({
+  // 为模块添加验收状态
+  const modulesWithAcceptance = (project.modules || []).map((m: any) => ({
     ...m,
     acceptanceStatus: m.acceptanceStatus || "not_started" as "accepted" | "pending" | "not_started",
   }));
 
   // 计算项目验收状态（从模块聚合）
-  const projectAcceptance = getProjectAcceptanceStatus(project.modules);
+  const projectAcceptance = getProjectAcceptanceStatus(project.modules || []);
   const acceptanceConfig = acceptanceStatusConfig[projectAcceptance];
 
   return (
@@ -410,14 +754,23 @@ export default function ProjectDetail() {
           <h3 className="font-semibold mb-4 flex items-center gap-2">
             <Building2 className="h-4 w-4 text-primary" />
             基础档案
-            <Button 
-              variant="ghost" 
-              size="sm" 
+            <Button
+              variant="ghost"
+              size="sm"
               className="h-6 ml-2"
               onClick={() => setEditStatusDialog(true)}
             >
               <Pencil className="h-3 w-3 mr-1" />
               编辑
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6"
+              onClick={() => setConfigureModulesDialog(true)}
+            >
+              <Settings className="h-3 w-3 mr-1" />
+              配置模块
             </Button>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -434,13 +787,15 @@ export default function ProjectDetail() {
             <div className="flex items-center gap-2 text-sm">
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
               <span className="text-muted-foreground">运营状态：</span>
-              <span className={cn(
-                "status-badge",
-                statusColorMap[aggStatus].bg,
-                statusColorMap[aggStatus].text
-              )}>
-                {operationStatus}
-              </span>
+              {(() => {
+                const statusConfig = moduleStatusOptions.find(s => s.value === operationStatus || s.label === operationStatus);
+                const colorClass = statusConfig?.color || "bg-muted text-muted-foreground";
+                return (
+                  <Badge variant="outline" className={cn("text-xs", colorClass)}>
+                    {operationStatus || "未设置"}
+                  </Badge>
+                );
+              })()}
             </div>
             <div className="flex items-center gap-2 text-sm">
               <CheckCircle className="h-4 w-4 text-muted-foreground" />
@@ -465,7 +820,7 @@ export default function ProjectDetail() {
           {/* 左侧 - 导航列表 */}
           <div className="lg:col-span-3">
             <Card className="p-4 sticky top-4">
-              <h3 className="font-semibold mb-4 text-sm text-muted-foreground flex items-center gap-2">
+              <h3 className="font-semibold mb-4 text-base text-muted-foreground flex items-center gap-2">
                 <Layers className="h-4 w-4" />
                 内容导航
               </h3>
@@ -475,14 +830,14 @@ export default function ProjectDetail() {
                   <CollapsibleTrigger asChild>
                     <button
                       className={cn(
-                        "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+                        "w-full flex items-center justify-between px-2 py-2.5 rounded-lg text-sm font-medium transition-all",
                         "bg-gradient-to-r from-primary/5 to-transparent",
                         "hover:from-primary/10 hover:to-primary/5",
                         "border border-transparent hover:border-primary/20"
                       )}
                     >
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-md bg-primary/10">
+                      <div className="flex items-center gap-1.5">
+                        <div className="p-1 rounded-md bg-primary/10">
                           <Layers className="h-3.5 w-3.5 text-primary" />
                         </div>
                         <span>模块明细</span>
@@ -497,6 +852,27 @@ export default function ProjectDetail() {
                     </button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="mt-1 ml-2 pl-3 border-l-2 border-primary/20 space-y-0.5">
+                    {/* 数据初始化按钮 */}
+                    <button
+                      onClick={() => {
+                        setActiveNavItem("modules");
+                        setSelectedModule(null);
+                        setShowDataInit(true);
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between px-3 py-2 rounded-md text-sm transition-all mb-1",
+                        showDataInit && !selectedModule
+                          ? "bg-warning/20 text-warning font-medium"
+                          : "hover:bg-warning/10 text-muted-foreground hover:text-warning"
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Settings className="h-3.5 w-3.5" />
+                        数据初始化
+                      </span>
+                      {showDataInit && !selectedModule && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                    <div className="border-b border-border/30 mb-1" />
                     {modulesWithAcceptance.map((module) => {
                       const isSelected = selectedModule === module.id;
                       const isRejected = module.status.includes("运营回复");
@@ -506,17 +882,21 @@ export default function ProjectDetail() {
                           onClick={() => {
                             setActiveNavItem("modules");
                             setSelectedModule(module.id);
+                            setShowDataInit(false);
                           }}
                           className={cn(
                             "w-full flex items-center justify-between px-3 py-2 rounded-md text-sm transition-all",
-                            isSelected 
-                              ? "bg-primary text-primary-foreground font-medium shadow-sm" 
+                            isSelected
+                              ? "bg-primary text-primary-foreground font-medium shadow-sm"
                               : isRejected
                                 ? "hover:bg-destructive/10 text-destructive"
                                 : "hover:bg-muted/60 text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          <span className="truncate">{module.name}</span>
+                          <span className="flex items-center gap-2 truncate">
+                            <Layers className="h-3.5 w-3.5 flex-shrink-0" />
+                            <span className="truncate">{module.name}</span>
+                          </span>
                           {isSelected ? (
                             <Check className="h-3.5 w-3.5 flex-shrink-0" />
                           ) : isRejected ? (
@@ -555,14 +935,14 @@ export default function ProjectDetail() {
                         setSelectedModule(null);
                       }}
                       className={cn(
-                        "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm transition-all",
-                        isActive 
-                          ? "bg-primary/10 text-primary font-medium border border-primary/20" 
+                        "w-full flex items-center justify-between px-2 py-2.5 rounded-lg text-sm transition-all",
+                        isActive
+                          ? "bg-primary/10 text-primary font-medium border border-primary/20"
                           : "hover:bg-muted/60 text-muted-foreground hover:text-foreground border border-transparent"
                       )}
                     >
-                      <div className="flex items-center gap-2">
-                        <div className={cn("p-1.5 rounded-md", iconBgColors[item.key] || "bg-muted")}>
+                      <div className="flex items-center gap-1.5">
+                        <div className={cn("p-1 rounded-md", iconBgColors[item.key] || "bg-muted")}>
                           <Icon className={cn("h-3.5 w-3.5", isActive ? "text-primary" : iconColors[item.key] || "text-muted-foreground")} />
                         </div>
                         <span>{item.label}</span>
@@ -581,55 +961,244 @@ export default function ProjectDetail() {
           {/* 右侧 - 内容区域 */}
           <div className="lg:col-span-9">
             {/* 模块数据录入 - 当选中模块时直接显示数据录入，不再显示重复的模块列表 */}
-            {activeNavItem === "modules" && selectedModule && (
+            {activeNavItem === "modules" && selectedModule && (() => {
+              const currentModule = modulesWithAcceptance.find(m => m.id === selectedModule);
+              if (!currentModule) return null;
+
+              return (
+                <div className="space-y-4">
+                  {/* 模块状态卡片 */}
+                  <Card className="p-4 animate-fade-in">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <h3 className="font-semibold flex items-center gap-2">
+                          <Layers className="h-4 w-4 text-primary" />
+                          {currentModule.name}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {/* 运营状态 */}
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">运营状态:</span>
+                          <Select
+                            value={currentModule.status}
+                            onValueChange={async (value) => {
+                              try {
+                                await apiClient.updateModule(currentModule.id, { status: value });
+                                await refreshProject();
+                                toast.success("运营状态已更新");
+                              } catch (error) {
+                                console.error('Failed to update module status:', error);
+                                toast.error("更新失败");
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="w-[130px] h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {moduleStatusOptions.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {/* 验收状态 */}
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">验收状态:</span>
+                          <Select
+                            value={currentModule.acceptanceStatus || "not_started"}
+                            onValueChange={async (value) => {
+                              try {
+                                await apiClient.updateModule(currentModule.id, { acceptance_status: value });
+                                await refreshProject();
+                                toast.success("验收状态已更新");
+                              } catch (error) {
+                                console.error('Failed to update acceptance status:', error);
+                                toast.error("更新失败");
+                              }
+                            }}
+                          >
+                            <SelectTrigger className={cn(
+                              "w-[100px] h-8 text-xs",
+                              currentModule.acceptanceStatus === "accepted"
+                                ? "border-success/50 text-success"
+                                : "border-warning/50 text-warning"
+                            )}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="not_started" className="text-xs">未开始</SelectItem>
+                              <SelectItem value="pending" className="text-xs">待验收</SelectItem>
+                              <SelectItem value="accepted" className="text-xs">已验收</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+
+                  {/* 运营数据录入 */}
+                  <Card className="p-5 animate-fade-in">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="font-semibold flex items-center gap-2">
+                        <ClipboardEdit className="h-4 w-4 text-primary" />
+                        运营数据录入
+                      </h3>
+                    </div>
+                    <ModuleDataEntry
+                      moduleName={currentModule.name}
+                      hospitalId={id}
+                      hospitalName={project.hospitalName}
+                      preselectedHospital={true}
+                    />
+                  </Card>
+                </div>
+              );
+            })()}
+
+            {/* 数据初始化界面（医院基线数据） */}
+            {activeNavItem === "modules" && !selectedModule && showDataInit && (
               <Card className="p-5 animate-fade-in">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold flex items-center gap-2">
-                    <Layers className="h-4 w-4 text-primary" />
-                    {modulesWithAcceptance.find(m => m.id === selectedModule)?.name} - 运营数据录入
+                    <Settings className="h-4 w-4 text-warning" />
+                    数据初始化 - {project.hospitalName}
                   </h3>
-                  <Badge 
-                    variant="outline" 
-                    className={cn(
-                      "text-xs",
-                      modulesWithAcceptance.find(m => m.id === selectedModule)?.acceptanceStatus === "accepted" 
-                        ? "bg-success/10 text-success border-success/30" 
-                        : "bg-warning/10 text-warning border-warning/30"
-                    )}
-                  >
-                    {modulesWithAcceptance.find(m => m.id === selectedModule)?.acceptanceStatus === "accepted" ? "已验收" : "待验收"}
+                  <Badge variant="outline" className="text-xs bg-warning/10 text-warning border-warning/30">
+                    仅首次录入
                   </Badge>
                 </div>
-                <ModuleDataEntry 
-                  moduleName={modulesWithAcceptance.find(m => m.id === selectedModule)?.name || ""}
-                  hospitalId={id}
-                  hospitalName={project.hospitalName}
-                  preselectedHospital={true}
-                />
+                <p className="text-sm text-muted-foreground mb-4">
+                  请为医院设置基线数据，这些数据用于计算各模块的使用率等指标。初始化数据通常只需要在首次配置时录入。
+                </p>
+                {baselineLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    <span className="ml-2 text-muted-foreground">加载中...</span>
+                  </div>
+                ) : (
+                  <Accordion type="multiple" className="space-y-2">
+                    {Object.entries(fieldConfigsByCategory).map(([category, configs]) => {
+                      const categoryIcons: Record<string, any> = {
+                        outpatient: "📊",
+                        inpatient: "🏥",
+                        laboratory: "🧪",
+                        physical_exam: "💉",
+                        pharmacy: "💊",
+                        imaging: "📷",
+                        surgery: "🔪",
+                        nursing: "👩‍⚕️",
+                      };
+                      const categoryLabels: Record<string, string> = {
+                        outpatient: "门诊类",
+                        inpatient: "住院类",
+                        laboratory: "检验类",
+                        physical_exam: "体检类",
+                        pharmacy: "药房类",
+                        imaging: "影像类",
+                        surgery: "手术类",
+                        nursing: "护理类",
+                      };
+                      const icon = categoryIcons[category] || "📋";
+                      const label = categoryLabels[category] || configs[0]?.categoryLabel || category;
+                      const hasData = configs.some(config => baselineData[config.fieldKey] !== undefined && baselineData[config.fieldKey] !== null && baselineData[config.fieldKey] !== '');
+
+                      return (
+                        <AccordionItem key={category} value={category} className="border rounded-lg px-4">
+                          <AccordionTrigger className="hover:no-underline py-3">
+                            <div className="flex items-center justify-between w-full pr-4">
+                              <div className="flex items-center gap-2">
+                                <span className="text-lg">{icon}</span>
+                                <span className="font-medium">{label}</span>
+                                <Badge variant="outline" className="text-xs">
+                                  {configs.length}个字段
+                                </Badge>
+                              </div>
+                              {hasData && (
+                                <Badge variant="outline" className="text-xs bg-success/10 text-success border-success/30">
+                                  已填写
+                                </Badge>
+                              )}
+                            </div>
+                          </AccordionTrigger>
+                          <AccordionContent className="pb-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                              {configs
+                                .sort((a, b) => a.sortOrder - b.sortOrder)
+                                .map((config) => (
+                                  <div key={config.id} className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground">
+                                      {config.fieldLabel}
+                                      {config.isRequired && <span className="text-destructive ml-1">*</span>}
+                                      {config.unit && <span className="ml-1">({config.unit})</span>}
+                                    </Label>
+                                    <Input
+                                      type={config.dataType === 'number' || config.dataType === 'percentage' ? 'number' : 'text'}
+                                      placeholder={config.placeholder || `请输入${config.fieldLabel}`}
+                                      className="h-9"
+                                      value={baselineData[config.fieldKey] ?? ""}
+                                      onChange={(e) => {
+                                        const value = config.dataType === 'number' || config.dataType === 'percentage'
+                                          ? (e.target.value === '' ? undefined : Number(e.target.value))
+                                          : e.target.value;
+                                        setBaselineData(prev => ({
+                                          ...prev,
+                                          [config.fieldKey]: value,
+                                        }));
+                                      }}
+                                    />
+                                    {config.description && (
+                                      <p className="text-xs text-muted-foreground">{config.description}</p>
+                                    )}
+                                  </div>
+                                ))}
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      );
+                    })}
+                  </Accordion>
+                )}
+                <div className="flex justify-end gap-2 mt-4 pt-4 border-t">
+                  <Button variant="outline" onClick={() => setShowDataInit(false)} disabled={baselineSaving}>
+                    取消
+                  </Button>
+                  <Button onClick={saveBaselineData} disabled={baselineSaving || baselineLoading}>
+                    {baselineSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    保存初始化数据
+                  </Button>
+                </div>
               </Card>
             )}
 
             {/* 未选中模块时的提示 */}
-            {activeNavItem === "modules" && !selectedModule && (
-              <Card className="p-8 animate-fade-in text-center">
-                <Layers className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-                <h3 className="font-semibold mb-2">请选择模块</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  在左侧导航中展开"模块明细"，点击具体模块查看运营数据录入
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {modulesWithAcceptance.map((module) => (
-                    <Button
-                      key={module.id}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedModule(module.id)}
-                      className="gap-1"
-                    >
-                      {module.name}
-                      <ChevronRight className="h-3 w-3" />
-                    </Button>
-                  ))}
+            {activeNavItem === "modules" && !selectedModule && !showDataInit && (
+              <Card className="p-10 animate-fade-in">
+                <div className="text-center max-w-md mx-auto">
+                  <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Layers className="h-6 w-6 text-primary" />
+                  </div>
+                  <h3 className="text-base font-semibold mb-2">请选择模块</h3>
+                  <p className="text-sm text-muted-foreground mb-6">
+                    在左侧导航中展开"模块明细"，点击具体模块查看运营数据录入
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {modulesWithAcceptance.map((module) => (
+                      <Button
+                        key={module.id}
+                        variant="outline"
+                        onClick={() => setSelectedModule(module.id)}
+                        className="h-12 px-6 text-base gap-2 hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all"
+                      >
+                        <Layers className="h-4 w-4" />
+                        {module.name}
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    ))}
+                  </div>
                 </div>
               </Card>
             )}
@@ -795,13 +1364,8 @@ export default function ProjectDetail() {
                           
                           <div className="flex items-center justify-between">
                             <span className="text-xs text-muted-foreground">
-                              提交人：{report.author}
+                              提交人：{report.authorName}
                             </span>
-                            {report.logs.length > 0 && (
-                              <span className="text-xs text-muted-foreground">
-                                关联日志：{report.logs.length}条
-                              </span>
-                            )}
                           </div>
 
                           {/* 审核信息 */}
@@ -971,7 +1535,7 @@ export default function ProjectDetail() {
                   <SelectValue placeholder="选择模块（可选）" />
                 </SelectTrigger>
                 <SelectContent>
-                  {project.modules.map((m) => (
+                  {(project.modules || []).map((m: any) => (
                     <SelectItem key={m.id} value={m.name}>
                       {m.name}
                     </SelectItem>
@@ -1046,7 +1610,7 @@ export default function ProjectDetail() {
                   <SelectValue placeholder="选择模块" />
                 </SelectTrigger>
                 <SelectContent>
-                  {project.modules.map((m) => (
+                  {(project.modules || []).map((m: any) => (
                     <SelectItem key={m.id} value={m.name}>
                       {m.name}
                     </SelectItem>
@@ -1095,7 +1659,7 @@ export default function ProjectDetail() {
               审核周报
             </DialogTitle>
             <DialogDescription>
-              {reviewingReport && `${reviewingReport.year}年 第${reviewingReport.weekNumber}周 · 提交人：${reviewingReport.author}`}
+              {reviewingReport && `${reviewingReport.year}年 第${reviewingReport.weekNumber}周 · 提交人：${reviewingReport.authorName}`}
             </DialogDescription>
           </DialogHeader>
           
@@ -1121,16 +1685,16 @@ export default function ProjectDetail() {
             <Button variant="outline" onClick={() => setReviewDialog(false)}>
               取消
             </Button>
-            <Button 
-              variant="destructive" 
+            <Button
+              variant="destructive"
               onClick={handleRejectReport}
               className="gap-1"
             >
               <X className="h-4 w-4" />
               驳回
             </Button>
-            <Button 
-              variant="default" 
+            <Button
+              variant="default"
               onClick={handleApproveReport}
               className="gap-1 bg-success hover:bg-success/90"
             >
@@ -1140,6 +1704,16 @@ export default function ProjectDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 配置模块弹窗 */}
+      <ConfigureModulesDialog
+        open={configureModulesDialog}
+        onOpenChange={setConfigureModulesDialog}
+        hospitalId={id || ""}
+        hospitalName={project?.hospitalName || ""}
+        currentModules={project?.modules || []}
+        onModulesUpdated={refreshProject}
+      />
     </DashboardLayout>
   );
 }

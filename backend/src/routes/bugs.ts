@@ -12,6 +12,7 @@ const router = Router();
 const createBugSchema = z.object({
   hospital_id: z.string().uuid(),
   module_id: z.string().uuid().optional(),
+  module_name: z.string().optional(),
   title: z.string().min(1).max(500),
   description: z.string().optional(),
   priority: z.enum(['high', 'medium', 'low']),

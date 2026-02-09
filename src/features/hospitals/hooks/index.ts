@@ -1,3 +1,2 @@
 // 医院模块 Hooks 导出
-export { useHospitals, default } from './useHospitals';
-export type { UseHospitalsReturn } from './useHospitals';
+// 注意: useHospitals 已统一使用 @/hooks/useDataService

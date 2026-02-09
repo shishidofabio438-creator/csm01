@@ -5,24 +5,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  ArrowLeft, 
-  Save, 
-  Send, 
-  FileText, 
-  Image, 
-  Link2, 
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ArrowLeft,
+  Save,
+  Send,
+  FileText,
+  Image,
+  Link2,
   Bold,
   Italic,
   List,
@@ -31,20 +32,31 @@ import {
   XCircle,
   AlertCircle,
   Bug,
-  History
+  History,
+  Search
 } from "lucide-react";
-import { 
-  FAQCategory, 
-  FAQItem, 
+import {
+  FAQCategory,
+  FAQItem,
   FAQStatus,
-  categoryReviewers, 
+  categoryReviewers,
   mockFAQs,
-  faqStatusColorMap 
+  faqStatusColorMap
 } from "@/data/faqData";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { useFAQVersions } from "@/hooks/useFAQVersions";
 import { FAQVersionHistory } from "@/components/faq/FAQVersionHistory";
+import { useUsers } from "@/hooks/useDataService";
+import { useBugs } from "@/hooks/useDataService";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const categories: FAQCategory[] = ["门诊", "住院", "检验", "系统操作", "其他"];
 
@@ -53,6 +65,15 @@ export default function FAQEditor() {
   const { id } = useParams();
   const isEditing = id && id !== "new";
 
+  // 获取用户列表和Bug列表
+  const { data: usersData } = useUsers();
+  const { data: bugsData } = useBugs();
+
+  // 过滤出具有FAQ审核权限的用户
+  const faqReviewers = usersData?.filter((user: any) =>
+    user.roles?.some((role: any) => role.name === 'faq_reviewer' || role.name === 'admin')
+  ) || [];
+
   const [formData, setFormData] = useState({
     category: "" as FAQCategory | "",
     title: "",
@@ -60,6 +81,7 @@ export default function FAQEditor() {
     reviewer: "",
     reviewerId: "",
     relatedBugId: "",
+    relatedBugIds: [] as string[], // 支持多个Bug关联
     tags: [] as string[],
     images: [] as string[],
   });
@@ -68,6 +90,9 @@ export default function FAQEditor() {
   const [tagInput, setTagInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState("edit");
+  const [bugDialogOpen, setBugDialogOpen] = useState(false);
+  const [bugSearchQuery, setBugSearchQuery] = useState("");
+  const [selectedBugs, setSelectedBugs] = useState<string[]>([]);
 
   const { addVersion, getVersionsByFAQId } = useFAQVersions();
   const faqVersions = existingFAQ ? getVersionsByFAQId(existingFAQ.id) : [];
@@ -78,6 +103,7 @@ export default function FAQEditor() {
       const faq = mockFAQs.find(f => f.id === id);
       if (faq) {
         setExistingFAQ(faq);
+        const bugIds = faq.relatedBugId ? [faq.relatedBugId] : [];
         setFormData({
           category: faq.category,
           title: faq.title,
@@ -85,9 +111,11 @@ export default function FAQEditor() {
           reviewer: faq.reviewer,
           reviewerId: faq.reviewerId,
           relatedBugId: faq.relatedBugId || "",
+          relatedBugIds: bugIds,
           tags: faq.tags || [],
           images: faq.images || [],
         });
+        setSelectedBugs(bugIds);
       }
     }
   }, [id, isEditing]);
@@ -285,15 +313,15 @@ export default function FAQEditor() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="reviewer">审核人</Label>
-                  <Select 
-                    value={formData.reviewerId} 
+                  <Select
+                    value={formData.reviewerId}
                     onValueChange={(value) => {
-                      const reviewer = Object.values(categoryReviewers).find(r => r.id === value);
+                      const reviewer = faqReviewers.find((r: any) => r.id === value);
                       if (reviewer) {
-                        setFormData(prev => ({ 
-                          ...prev, 
+                        setFormData(prev => ({
+                          ...prev,
                           reviewer: reviewer.name,
-                          reviewerId: reviewer.id 
+                          reviewerId: reviewer.id
                         }));
                       }
                     }}
@@ -303,9 +331,9 @@ export default function FAQEditor() {
                       <SelectValue placeholder="选择审核人" />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(categoryReviewers).map(([cat, reviewer]) => (
+                      {faqReviewers.map((reviewer: any) => (
                         <SelectItem key={reviewer.id} value={reviewer.id}>
-                          {reviewer.name} ({cat})
+                          {reviewer.name} ({reviewer.roles?.map((r: any) => r.description).join(', ')})
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -328,14 +356,108 @@ export default function FAQEditor() {
                 <Label htmlFor="relatedBug">关联Bug</Label>
                 <div className="flex gap-2">
                   <Bug className="h-4 w-4 text-muted-foreground mt-2.5" />
-                  <Input
-                    id="relatedBug"
-                    placeholder="如由Bug转化而来，输入Bug ID"
-                    value={formData.relatedBugId}
-                    onChange={(e) => setFormData(prev => ({ ...prev, relatedBugId: e.target.value }))}
-                    disabled={!canEdit}
-                    className="flex-1"
-                  />
+                  <div className="flex-1">
+                    <Dialog open={bugDialogOpen} onOpenChange={setBugDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start" disabled={!canEdit}>
+                          {selectedBugs.length > 0
+                            ? `已选择 ${selectedBugs.length} 个Bug`
+                            : "点击选择关联的Bug"}
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle>选择关联Bug</DialogTitle>
+                          <DialogDescription>
+                            从列表中勾选需要关联的Bug
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div className="relative">
+                            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              placeholder="搜索Bug标题..."
+                              value={bugSearchQuery}
+                              onChange={(e) => setBugSearchQuery(e.target.value)}
+                              className="pl-9"
+                            />
+                          </div>
+                          <div className="space-y-2 max-h-96 overflow-y-auto">
+                            {bugsData
+                              ?.filter((bug: any) =>
+                                bug.title?.toLowerCase().includes(bugSearchQuery.toLowerCase())
+                              )
+                              .map((bug: any) => (
+                                <div
+                                  key={bug.id}
+                                  className="flex items-start space-x-3 p-3 rounded-lg border hover:bg-accent cursor-pointer"
+                                  onClick={() => {
+                                    setSelectedBugs(prev =>
+                                      prev.includes(bug.id)
+                                        ? prev.filter(id => id !== bug.id)
+                                        : [...prev, bug.id]
+                                    );
+                                  }}
+                                >
+                                  <Checkbox
+                                    checked={selectedBugs.includes(bug.id)}
+                                    onCheckedChange={(checked) => {
+                                      setSelectedBugs(prev =>
+                                        checked
+                                          ? [...prev, bug.id]
+                                          : prev.filter(id => id !== bug.id)
+                                      );
+                                    }}
+                                  />
+                                  <div className="flex-1">
+                                    <p className="font-medium">{bug.title}</p>
+                                    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                      <Badge variant="outline" className="text-xs">
+                                        {bug.priority === 'high' ? '高' : bug.priority === 'medium' ? '中' : '低'}
+                                      </Badge>
+                                      <span>{bug.status}</span>
+                                      {bug.module_name && <span>· {bug.module_name}</span>}
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              onClick={() => setBugDialogOpen(false)}
+                            >
+                              取消
+                            </Button>
+                            <Button
+                              onClick={() => {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  relatedBugIds: selectedBugs,
+                                  relatedBugId: selectedBugs[0] || ""
+                                }));
+                                setBugDialogOpen(false);
+                              }}
+                            >
+                              确定
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                    {selectedBugs.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {selectedBugs.map(bugId => {
+                          const bug = bugsData?.find((b: any) => b.id === bugId);
+                          return bug ? (
+                            <Badge key={bugId} variant="secondary" className="text-xs">
+                              {bug.title}
+                            </Badge>
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </CardContent>

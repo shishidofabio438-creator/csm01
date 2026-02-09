@@ -1,6 +1,7 @@
 import db from '../database/connection';
 import { Module, ModuleStatus, AcceptanceStatus } from '../types';
 import { logger } from '../app';
+import { v4 as uuidv4 } from 'uuid';
 
 export class ModuleService {
   /**
@@ -45,11 +46,16 @@ export class ModuleService {
    * 创建模块
    */
   async createModule(data: Omit<Module, 'id' | 'created_at' | 'updated_at'>): Promise<Module> {
-    const id = require('uuid').v4();
+    const id = uuidv4();
+
+    // 转换日期格式：ISO datetime -> YYYY-MM-DD
+    const startDate = data.start_date ? new Date(data.start_date).toISOString().split('T')[0] : null;
+
     await db('modules')
       .insert({
         id,
         ...data,
+        start_date: startDate,
         acceptance_status: data.acceptance_status || 'pending',
       });
 
@@ -83,6 +89,33 @@ export class ModuleService {
    * 删除模块
    */
   async deleteModule(id: string): Promise<void> {
+    // 先获取模块信息
+    const module = await db('modules').where('id', id).first();
+    if (!module) {
+      throw new Error('Module not found');
+    }
+
+    // 检查该模块名称是否已配置字段（在 module_field_configs 表中）
+    const fieldConfigCount = await db('module_field_configs')
+      .where('module_name', module.name)
+      .count('* as count')
+      .first();
+
+    if (fieldConfigCount && Number(fieldConfigCount.count) > 0) {
+      throw new Error(`模块"${module.name}"已配置数据录入字段，不能删除`);
+    }
+
+    // 检查该模块是否有已录入的数据（在 module_data 表中）
+    const moduleDataCount = await db('module_data')
+      .where('hospital_id', module.hospital_id)
+      .where('module_name', module.name)
+      .count('* as count')
+      .first();
+
+    if (moduleDataCount && Number(moduleDataCount.count) > 0) {
+      throw new Error(`模块"${module.name}"已有录入数据，不能删除`);
+    }
+
     const result = await db('modules').where('id', id).delete();
     if (result === 0) {
       throw new Error('Module not found');

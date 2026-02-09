@@ -66,7 +66,8 @@ interface OperationalDataTableProps {
 
 export function OperationalDataTable({ onTrendDataChange }: OperationalDataTableProps) {
   const { records, addRecord, addRecords, updateRecord, deleteRecord, getModuleStats, getHospitalStats, getAggregatedData } = useOperationalData();
-  const { data: hospitals = [] } = useHospitals();
+  const { data: hospitalsData } = useHospitals();
+  const hospitals = Array.isArray(hospitalsData) ? hospitalsData : [];
   
   const [viewDimension, setViewDimension] = useState<"hospital" | "module" | "detail">("detail");
   const [timeDimension, setTimeDimension] = useState<TimeDimension>("week");

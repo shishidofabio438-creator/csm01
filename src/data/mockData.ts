@@ -24,8 +24,8 @@ export {
   calculateFunnelData,
 } from '@/utils/statusUtils';
 
-// 模块类型常量（保留，这是配置不是模拟数据）
-export const moduleTypes = ["预问诊", "分导诊", "慧检", "病历生成"] as const;
+// 模块类型常量（与数据库 module_definitions 表保持一致）
+export const moduleTypes = ["预问诊", "分导诊", "智慧检验", "门诊病历生成", "住院病历质控", "病情分析", "住院病历生成", "AI总检"] as const;
 export type ModuleType = typeof moduleTypes[number];
 
 // ============================================================

@@ -27,7 +27,7 @@ const statusColors: Record<string, string> = {
 
 // 模拟 bug 数据
 const mockBugs: Record<string, { id: string; title: string; priority: "high" | "medium" | "low" }[]> = {
-  "慧检": [
+  "智慧检验": [
     { id: "b1", title: "报告生成偶发超时", priority: "high" },
     { id: "b2", title: "部分图片显示异常", priority: "medium" },
   ],

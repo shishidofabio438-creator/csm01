@@ -3,13 +3,11 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProjectFilters } from "@/components/projects/ProjectFilters";
 import { ProjectTable } from "@/components/projects/ProjectTable";
-import { AddHospitalDialog } from "@/features/hospitals";
 import { Button } from "@/components/ui/button";
 import { getAggregatedStatus } from "@/utils/statusUtils";
 import type { Project, ProjectModule as Module } from "@/types/models";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
-import type { Hospital } from "@/features/hospitals";
 import { Clock, Loader2 } from "lucide-react";
 import { apiClient } from "@/services/api";
 import { toast } from "sonner";
@@ -45,16 +43,16 @@ export default function ProjectList() {
       });
 
       // 转换数据格式以匹配 Project 接口
-      const projectData: Project[] = response.data.map((h: any) => ({
+      const projectData: Project[] = (response?.data || []).map((h: any) => ({
         id: h.id,
-        hospitalName: h.hospitalName,
+        hospitalName: h.name,
         province: h.province,
         region: h.region,
         manager: h.manager,
         healthLevel: h.healthLevel,
         operationStatus: h.operationStatus,
         launchDate: h.launchDate,
-        modules: h.modules.map((m: any) => ({
+        modules: (h.modules || []).map((m: any) => ({
           id: m.id,
           name: m.name,
           status: m.status,
@@ -125,37 +123,6 @@ export default function ProjectList() {
     }
   };
 
-  // 处理新增医院
-  const handleAddHospital = useCallback(async (hospital: Hospital, selectedModules: string[]) => {
-    try {
-      // 创建医院
-      const newHospital = await apiClient.createHospital({
-        name: hospital.name,
-        province: hospital.province,
-        region: hospital.region,
-        manager_id: hospital.managerId,
-        health_level: "green",
-      });
-
-      // 为医院创建模块
-      for (const moduleName of selectedModules) {
-        await apiClient.createModule({
-          hospital_id: newHospital.id,
-          name: moduleName,
-          status: "期初排查",
-          start_date: new Date().toISOString().split("T")[0],
-        });
-      }
-
-      toast.success(`医院 "${hospital.name}" 已添加成功`);
-      // 刷新列表
-      loadHospitals();
-    } catch (error: any) {
-      console.error("Failed to add hospital:", error);
-      toast.error(error.response?.data?.error || "添加医院失败");
-    }
-  }, [loadHospitals]);
-
   // 获取用户角色信息
   const isAdmin = user?.roles?.some((r: any) => r.name === "admin");
   const isManager = user?.roles?.some((r: any) => r.name === "manager");
@@ -185,7 +152,6 @@ export default function ProjectList() {
               <Clock className="h-5 w-5" />
               工时统计
             </Button>
-            <AddHospitalDialog onAdd={handleAddHospital} />
           </div>
         </div>
 

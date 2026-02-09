@@ -220,12 +220,27 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
     });
   }, [domesticProvinces, provinceSearch]);
 
-  // 获取CSM用户列表（按区域过滤）
+  // 获取CSM用户列表（按区域过滤，但确保当前负责人始终在列表中）
   const csmUsers = useMemo(() => {
     const allCsmUsers = users.filter(u => u.roles.includes("csm") || u.roles.includes("manager"));
     if (!hospitalForm.region) return allCsmUsers;
-    return allCsmUsers.filter(u => !u.region || u.region === hospitalForm.region);
-  }, [users, hospitalForm.region]);
+
+    // 按区域过滤
+    const filteredUsers = allCsmUsers.filter(u => !u.region || u.region === hospitalForm.region);
+
+    // 如果当前负责人不在过滤后的列表中，添加进去
+    if (hospitalForm.manager) {
+      const currentManagerInList = filteredUsers.some(u => u.name === hospitalForm.manager);
+      if (!currentManagerInList) {
+        const currentManager = allCsmUsers.find(u => u.name === hospitalForm.manager);
+        if (currentManager) {
+          return [currentManager, ...filteredUsers];
+        }
+      }
+    }
+
+    return filteredUsers;
+  }, [users, hospitalForm.region, hospitalForm.manager]);
 
   // 医院名称去重验证
   const handleHospitalNameChange = (name: string) => {

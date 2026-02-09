@@ -43,7 +43,8 @@ interface ParsedRow {
 }
 
 export function ExcelImportDialog({ open, onOpenChange, onImport }: ExcelImportDialogProps) {
-  const { data: hospitals = [] } = useHospitals();
+  const { data: hospitalsData } = useHospitals();
+  const hospitals = hospitalsData || [];
   const [parsedData, setParsedData] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState<string>("");
   const [importing, setImporting] = useState(false);
@@ -52,11 +53,11 @@ export function ExcelImportDialog({ open, onOpenChange, onImport }: ExcelImportD
   const handleDownloadTemplate = () => {
     const BOM = '\uFEFF';
     const headers = ["医院名称", "模块名称", "年份", "月份", "周", "使用量", "活跃用户", "完成率(%)", "满意度(%)"];
-    
+
     // 示例数据
     const sampleData = [
       ["北京协和医院", "预问诊", "2024", "1", "1", "1500", "200", "85", "90"],
-      ["上海瑞金医院", "分诊导诊", "2024", "1", "1", "1200", "150", "78", "85"],
+      ["上海瑞金医院", "分导诊", "2024", "1", "1", "1200", "150", "78", "85"],
     ];
 
     const csvContent = [

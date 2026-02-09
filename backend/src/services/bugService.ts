@@ -1,6 +1,7 @@
 import db from '../database/connection';
 import { Bug } from '../types';
 import { logger } from '../app';
+import { v4 as uuidv4 } from 'uuid';
 
 export class BugService {
   /**
@@ -57,12 +58,15 @@ export class BugService {
    * 创建缺陷
    */
   async createBug(data: Omit<Bug, 'id' | 'created_at' | 'updated_at'>): Promise<Bug> {
-    const [bug] = await db('bugs')
-      .insert({
-        ...data,
-        status: data.status || 'open',
-      })
-      .returning('*');
+    const bugId = uuidv4();
+    await db('bugs').insert({
+      id: bugId,
+      ...data,
+      status: data.status || 'open',
+    });
+
+    // MySQL doesn't support RETURNING, so we need to fetch the created bug
+    const bug = await db('bugs').where('id', bugId).first();
 
     logger.info(`Bug created: ${bug.title}`);
     return bug;

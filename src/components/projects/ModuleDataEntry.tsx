@@ -1,8 +1,6 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -20,24 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Activity, Database, TrendingUp, Calendar, Save, BarChart3, Link2 } from "lucide-react";
+import { Activity, TrendingUp, Calendar, Loader2, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import {
-  HospitalBaseline,
-  WeeklyOperationalData,
-  getCurrentWeekNumber,
-  getDaysInMonth,
-  calculateWeeklyRegistration,
-  calculateMonthlyRegistration,
-  calculateUsageRate,
-  isHospitalInitialized,
-  getHospitalBaseline,
-  getHospitalWeeklyData,
-  mockWeeklyData,
-} from "@/data/operationalData";
-import { mockHospitals, searchHospitals } from "@/features/hospitals";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { useOperationalData } from "@/hooks/useOperationalData";
+import { apiClient, ModuleFieldConfig, ModuleFieldData } from "@/services/api";
+import { DynamicModuleForm } from "@/components/modules/DynamicModuleForm";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 interface ModuleDataEntryProps {
   moduleName: string;
@@ -46,200 +31,148 @@ interface ModuleDataEntryProps {
   preselectedHospital?: boolean;
 }
 
+// 获取当前周数
+function getCurrentWeekNumber() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const diff = now.getTime() - start.getTime();
+  const oneWeek = 1000 * 60 * 60 * 24 * 7;
+  const week = Math.ceil((diff + start.getDay() * 24 * 60 * 60 * 1000) / oneWeek);
+  return { year: now.getFullYear(), week };
+}
+
 export function ModuleDataEntry({ moduleName, hospitalId, hospitalName, preselectedHospital = false }: ModuleDataEntryProps) {
-  const [selectedHospitalId, setSelectedHospitalId] = useState(hospitalId || "");
-  const [hospitalSearch, setHospitalSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("weekly"); // 默认进入周数据录入
+  const [activeTab, setActiveTab] = useState("weekly");
+  const [loading, setLoading] = useState(false);
 
-  // 初始化表单
-  const [dailyRegistration, setDailyRegistration] = useState<number>(0);
-
-  // 周数据表单
+  // 周数据
   const { year: currentYear, week: currentWeek } = getCurrentWeekNumber();
-  const [weekNumber, setWeekNumber] = useState(currentWeek);
-  const [departmentClicks, setDepartmentClicks] = useState<number>(0);
-  const [inquiryCount, setInquiryCount] = useState<number>(0);
-  const [fillRate, setFillRate] = useState<number>(0);
-  const [completedCount, setCompletedCount] = useState<number>(0);
-  const [completionRate, setCompletionRate] = useState<number>(0);
-  
-  // 使用运营数据hook实现数据同步
-  const { addRecord } = useOperationalData();
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedWeek, setSelectedWeek] = useState(currentWeek);
 
-  // 搜索医院
-  const filteredHospitals = useMemo(() => {
-    return searchHospitals(mockHospitals, hospitalSearch);
-  }, [hospitalSearch]);
-
-  // 当传入hospitalId时自动选择
-  useEffect(() => {
-    if (hospitalId) {
-      setSelectedHospitalId(hospitalId);
-    }
-  }, [hospitalId]);
-
-  // 当前医院信息
-  const currentHospital = mockHospitals.find(h => h.id === selectedHospitalId);
-  const isInitialized = selectedHospitalId ? isHospitalInitialized(selectedHospitalId) : false;
-  const baseline = selectedHospitalId ? getHospitalBaseline(selectedHospitalId) : undefined;
-  const weeklyData = selectedHospitalId ? getHospitalWeeklyData(selectedHospitalId) : [];
-
-  // 计算值
-  const weeklyRegistration = calculateWeeklyRegistration(dailyRegistration);
-  const monthlyRegistration = calculateMonthlyRegistration(dailyRegistration, getDaysInMonth());
-  const usageRate = baseline ? calculateUsageRate(departmentClicks, baseline.weeklyRegistration) : 0;
+  // 历史数据
+  const [weeklyDataList, setWeeklyDataList] = useState<ModuleFieldData[]>([]);
+  const [weeklyFieldConfigs, setWeeklyFieldConfigs] = useState<ModuleFieldConfig[]>([]);
 
   // 生成周列表 (1-52周)
   const weekOptions = Array.from({ length: 52 }, (_, i) => ({
     value: i + 1,
-    label: `${currentYear}年第${i + 1}周`,
+    label: `第${i + 1}周`,
   }));
+
+  // 生成年份列表
+  const yearOptions = [currentYear - 1, currentYear, currentYear + 1].map(y => ({
+    value: y,
+    label: `${y}年`,
+  }));
+
+  // 加载周数据列表
+  const loadWeeklyDataList = useCallback(async () => {
+    if (!hospitalId || !moduleName) return;
+    try {
+      setLoading(true);
+      const result = await apiClient.getModuleFieldWeeklyData(hospitalId, moduleName, {
+        year: selectedYear,
+        limit: 52,
+      });
+      setWeeklyDataList(result.data || []);
+    } catch (error) {
+      console.error('Failed to load weekly data:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [hospitalId, moduleName, selectedYear]);
+
+  // 加载周数据字段配置
+  const loadWeeklyFieldConfigs = useCallback(async () => {
+    if (!moduleName) return;
+    try {
+      const configs = await apiClient.getModuleFieldConfigs(moduleName, 'weekly');
+      setWeeklyFieldConfigs(configs);
+    } catch (error) {
+      console.error('Failed to load field configs:', error);
+    }
+  }, [moduleName]);
+
+  // 初始化加载
+  useEffect(() => {
+    if (hospitalId && moduleName) {
+      loadWeeklyDataList();
+      loadWeeklyFieldConfigs();
+    }
+  }, [hospitalId, moduleName, loadWeeklyDataList, loadWeeklyFieldConfigs]);
+
+  // 周数据保存后的回调
+  const handleWeeklySaved = () => {
+    loadWeeklyDataList();
+  };
+
+  // 删除周数据
+  const handleDeleteWeeklyData = async (data: ModuleFieldData) => {
+    if (!hospitalId) return;
+    try {
+      await apiClient.deleteModuleFieldWeeklyData(data.id);
+      toast.success(`已删除第${data.weekNumber}周数据`);
+      await loadWeeklyDataList();
+    } catch (error: any) {
+      console.error('Failed to delete weekly data:', error);
+      toast.error(error.response?.data?.error || "删除失败");
+    }
+  };
+
+  // 编辑周数据
+  const handleEditWeeklyData = (data: ModuleFieldData) => {
+    setSelectedYear(data.year || currentYear);
+    setSelectedWeek(data.weekNumber || currentWeek);
+    setActiveTab("weekly");
+    toast.info(`已切换到${data.year}年第${data.weekNumber}周，可进行修改`);
+  };
 
   // 准备图表数据
-  const chartData = weeklyData.map(d => ({
-    name: `第${d.weekNumber}周`,
-    科室点击量: d.departmentClicks,
-    问询量: d.inquiryCount,
-    完成人数: d.completedCount,
-  }));
+  const chartData = useMemo(() => {
+    if (weeklyDataList.length === 0 || weeklyFieldConfigs.length === 0) return [];
 
-  const handleInitialize = () => {
-    if (!selectedHospitalId && !preselectedHospital) {
-      toast.error("请先选择医院");
-      return;
-    }
-    if (dailyRegistration <= 0) {
-      toast.error("请输入有效的日均挂号量");
-      return;
-    }
-    toast.success(`${currentHospital?.name || hospitalName} 基线数据初始化成功`);
-    setActiveTab("weekly");
-  };
+    // 获取非自动计算的数值字段用于图表
+    const chartFields = weeklyFieldConfigs
+      .filter(c => !c.isAutoCalculated && (c.dataType === 'number'))
+      .slice(0, 3); // 最多显示3个字段
 
-  const handleSaveWeeklyData = () => {
-    if (!selectedHospitalId && !preselectedHospital) {
-      toast.error("请先选择医院");
-      return;
-    }
-    
-    // 同步到运营数据表
-    const targetHospitalId = selectedHospitalId || hospitalId || "";
-    const targetHospitalName = currentHospital?.name || hospitalName || "";
-    
-    if (targetHospitalId && targetHospitalName) {
-      const now = new Date();
-      addRecord({
-        hospitalId: targetHospitalId,
-        hospitalName: targetHospitalName,
-        moduleName: moduleName,
-        year: currentYear,
-        month: now.getMonth() + 1,
-        week: weekNumber,
-        quarter: Math.ceil((now.getMonth() + 1) / 3),
-        usageCount: departmentClicks,
-        activeUsers: completedCount,
-        completionRate: completionRate || Math.round((completedCount / (inquiryCount || 1)) * 100),
-        satisfactionRate: fillRate || 75, // 默认满意度
+    return weeklyDataList
+      .sort((a, b) => (a.weekNumber || 0) - (b.weekNumber || 0))
+      .map(d => {
+        const item: Record<string, any> = {
+          name: `第${d.weekNumber}周`,
+        };
+        chartFields.forEach(field => {
+          item[field.fieldLabel] = d.data?.[field.fieldKey] || 0;
+        });
+        return item;
       });
-      
-      toast.success(
-        <div className="space-y-1">
-          <p>第{weekNumber}周数据保存成功</p>
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <Link2 className="h-3 w-3" />
-            已同步到运营数据看板
-          </p>
-        </div>
-      );
-    } else {
-      toast.success(`第${weekNumber}周数据保存成功`);
-    }
-    
-    // 重置表单
-    setDepartmentClicks(0);
-    setInquiryCount(0);
-    setFillRate(0);
-    setCompletedCount(0);
-    setCompletionRate(0);
-  };
+  }, [weeklyDataList, weeklyFieldConfigs]);
+
+  // 图表颜色
+  const chartColors = ['hsl(var(--primary))', 'hsl(var(--success))', 'hsl(var(--warning))'];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-4">
         <Activity className="h-5 w-5 text-primary" />
-        <h3 className="font-semibold text-lg">{moduleName}运营数据录入</h3>
+        <h3 className="font-semibold text-lg">{moduleName} 运营数据录入</h3>
       </div>
 
-      {/* 医院信息展示（预选医院模式） */}
+      {/* 医院信息展示 */}
       {preselectedHospital && hospitalName && (
         <Card className="p-4 bg-primary/5 border-primary/20">
           <div className="flex items-center gap-3">
             <span className="text-sm font-medium">当前医院:</span>
             <Badge variant="secondary" className="text-sm">{hospitalName}</Badge>
-            {currentHospital && (
-              <>
-                <Badge variant="outline">{currentHospital.province}</Badge>
-                <Badge variant="outline">{currentHospital.region}</Badge>
-              </>
-            )}
-            {isInitialized ? (
-              <Badge className="bg-success/10 text-success border-success/30">已初始化</Badge>
-            ) : (
-              <Badge className="bg-warning/10 text-warning border-warning/30">待初始化</Badge>
-            )}
           </div>
         </Card>
       )}
 
-      {/* 医院选择（非预选模式） */}
-      {!preselectedHospital && (
-        <Card className="p-4">
-          <Label className="text-sm font-medium">选择医院</Label>
-          <div className="mt-2">
-            <Input
-              placeholder="搜索医院名称或拼音首字母（如 shchyy）"
-              value={hospitalSearch}
-              onChange={(e) => setHospitalSearch(e.target.value)}
-              className="mb-2"
-            />
-            <Select value={selectedHospitalId} onValueChange={setSelectedHospitalId}>
-              <SelectTrigger>
-                <SelectValue placeholder="选择医院" />
-              </SelectTrigger>
-              <SelectContent>
-                {filteredHospitals.map((hospital) => (
-                  <SelectItem key={hospital.id} value={hospital.id}>
-                    {hospital.code} - {hospital.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {currentHospital && (
-            <div className="mt-3 p-3 bg-muted/30 rounded-lg">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{currentHospital.name}</span>
-                <Badge variant="outline">{currentHospital.province}</Badge>
-                <Badge variant="outline">{currentHospital.region}</Badge>
-                {isInitialized ? (
-                  <Badge className="bg-success/10 text-success border-success/30">已初始化</Badge>
-                ) : (
-                  <Badge className="bg-warning/10 text-warning border-warning/30">待初始化</Badge>
-                )}
-              </div>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {(selectedHospitalId || preselectedHospital) && (
+      {hospitalId && (
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="init">
-              <Database className="h-4 w-4 mr-2" />
-              数据初始化
-            </TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="weekly">
               <Calendar className="h-4 w-4 mr-2" />
               周数据录入
@@ -250,72 +183,7 @@ export function ModuleDataEntry({ moduleName, hospitalId, hospitalName, preselec
             </TabsTrigger>
           </TabsList>
 
-          {/* 数据初始化 */}
-          <TabsContent value="init">
-            <Card className="p-4">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground">
-                    {isInitialized ? "已完成初始化，可修改基线数据" : "首次录入需要设置基线数据"}
-                  </p>
-                  {isInitialized && (
-                    <Badge className="bg-success/10 text-success border-success/30">已初始化</Badge>
-                  )}
-                </div>
-                
-                {isInitialized && baseline && (
-                  <div className="p-3 bg-muted/30 rounded-lg text-sm">
-                    <p>当前基线：日均 {baseline.dailyRegistration} | 周 {baseline.weeklyRegistration} | 月 {baseline.monthlyRegistration}</p>
-                  </div>
-                )}
-                
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-2">
-                    <Label>日平均挂号量 *</Label>
-                    <Input
-                      type="number"
-                      value={dailyRegistration || baseline?.dailyRegistration || ""}
-                      onChange={(e) => setDailyRegistration(Number(e.target.value))}
-                      placeholder="输入日均挂号量"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>周挂号量（自动计算）</Label>
-                    <Input
-                      type="number"
-                      value={dailyRegistration ? weeklyRegistration : baseline?.weeklyRegistration || 0}
-                      disabled
-                      className="bg-muted"
-                    />
-                    <p className="text-xs text-muted-foreground">= 日均 × 7</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>月挂号量（自动计算）</Label>
-                    <Input
-                      type="number"
-                      value={dailyRegistration ? monthlyRegistration : baseline?.monthlyRegistration || 0}
-                      disabled
-                      className="bg-muted"
-                    />
-                    <p className="text-xs text-muted-foreground">= 日均 × {getDaysInMonth()}天</p>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-primary/5 rounded-lg border border-primary/20">
-                  <p className="text-sm">
-                    <strong>基线数据说明：</strong>周门诊挂号量将作为基线（参考数据），用于计算用户端使用率等指标
-                  </p>
-                </div>
-
-                <Button onClick={handleInitialize} className="w-full gap-2">
-                  <Save className="h-4 w-4" />
-                  {isInitialized ? "更新基线数据" : "确认初始化"}
-                </Button>
-              </div>
-            </Card>
-          </TabsContent>
-
-          {/* 周数据录入 */}
+          {/* 周数据录入 - 使用动态表单 */}
           <TabsContent value="weekly">
             <Card className="p-4">
               <div className="flex items-center justify-between mb-4">
@@ -327,11 +195,26 @@ export function ModuleDataEntry({ moduleName, hospitalId, hospitalName, preselec
                   </Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Select 
-                    value={weekNumber.toString()} 
-                    onValueChange={(v) => setWeekNumber(Number(v))}
+                  <Select
+                    value={selectedYear.toString()}
+                    onValueChange={(v) => setSelectedYear(Number(v))}
                   >
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-[100px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {yearOptions.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value.toString()}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={selectedWeek.toString()}
+                    onValueChange={(v) => setSelectedWeek(Number(v))}
+                  >
+                    <SelectTrigger className="w-[120px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -342,174 +225,137 @@ export function ModuleDataEntry({ moduleName, hospitalId, hospitalName, preselec
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="outline" size="sm" className="gap-1">
-                    <Save className="h-3 w-3" />
-                    修改
-                  </Button>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>科室入口点击量（人数）*</Label>
-                  <Input
-                    type="number"
-                    value={departmentClicks || ""}
-                    onChange={(e) => setDepartmentClicks(Number(e.target.value))}
-                    placeholder="输入科室入口点击量"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>用户端使用率（自动计算）</Label>
-                  <Input
-                    type="text"
-                    value={`${usageRate}%`}
-                    disabled
-                    className="bg-muted"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    = 科室点击量 / 周基线挂号量({baseline?.weeklyRegistration || 0})
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label>问询量（人数）*</Label>
-                  <Input
-                    type="number"
-                    value={inquiryCount || ""}
-                    onChange={(e) => setInquiryCount(Number(e.target.value))}
-                    placeholder="输入问询量"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>填写率 (%)</Label>
-                  <Input
-                    type="number"
-                    value={fillRate || ""}
-                    onChange={(e) => setFillRate(Number(e.target.value))}
-                    placeholder="输入填写率"
-                    max={100}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>完成预问诊人数 *</Label>
-                  <Input
-                    type="number"
-                    value={completedCount || ""}
-                    onChange={(e) => setCompletedCount(Number(e.target.value))}
-                    placeholder="输入完成人数"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>完成率 (%)</Label>
-                  <Input
-                    type="number"
-                    value={completionRate || ""}
-                    onChange={(e) => setCompletionRate(Number(e.target.value))}
-                    placeholder="输入完成率"
-                    max={100}
-                  />
-                </div>
-              </div>
-
-              <Button onClick={handleSaveWeeklyData} className="w-full mt-4 gap-2">
-                <Save className="h-4 w-4" />
-                保存第{weekNumber}周数据
-              </Button>
+              <DynamicModuleForm
+                hospitalId={hospitalId}
+                moduleName={moduleName}
+                fieldType="weekly"
+                year={selectedYear}
+                weekNumber={selectedWeek}
+                onSaved={handleWeeklySaved}
+              />
             </Card>
           </TabsContent>
 
           {/* 历史数据 */}
           <TabsContent value="history">
             <Card className="p-4">
-              <div className="flex items-center gap-2 mb-4">
-                <TrendingUp className="h-4 w-4 text-primary" />
-                <span className="font-medium">历史数据</span>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                  <span className="font-medium">历史数据</span>
+                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                </div>
+                <Select
+                  value={selectedYear.toString()}
+                  onValueChange={(v) => setSelectedYear(Number(v))}
+                >
+                  <SelectTrigger className="w-[100px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {yearOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value.toString()}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              
-              {weeklyData.length === 0 ? (
+
+              {weeklyDataList.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  暂无历史数据
+                  {loading ? "加载中..." : "暂无历史数据"}
                 </div>
               ) : (
                 <div className="space-y-6">
                   {/* 柱状图 */}
-                  <div className="h-[250px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartData}>
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                        <XAxis dataKey="name" className="text-xs" />
-                        <YAxis className="text-xs" />
-                        <Tooltip 
-                          contentStyle={{ 
-                            backgroundColor: 'hsl(var(--card))',
-                            border: '1px solid hsl(var(--border))',
-                            borderRadius: '8px'
-                          }}
-                        />
-                        <Bar dataKey="科室点击量" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="问询量" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="完成人数" fill="hsl(var(--warning))" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {chartData.length > 0 && (
+                    <div className="h-[250px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={chartData}>
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                          <XAxis dataKey="name" className="text-xs" />
+                          <YAxis className="text-xs" />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: 'hsl(var(--card))',
+                              border: '1px solid hsl(var(--border))',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Legend />
+                          {weeklyFieldConfigs
+                            .filter(c => !c.isAutoCalculated && c.dataType === 'number')
+                            .slice(0, 3)
+                            .map((field, index) => (
+                              <Bar
+                                key={field.fieldKey}
+                                dataKey={field.fieldLabel}
+                                fill={chartColors[index]}
+                                radius={[4, 4, 0, 0]}
+                              />
+                            ))}
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
 
-                  {/* 数据表格 - 支持编辑删除 */}
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>周次</TableHead>
-                        <TableHead>科室点击量</TableHead>
-                        <TableHead>使用率</TableHead>
-                        <TableHead>问询量</TableHead>
-                        <TableHead>完成人数</TableHead>
-                        <TableHead>完成率</TableHead>
-                        <TableHead className="text-right">操作</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {weeklyData.map((data) => (
-                        <TableRow key={data.id}>
-                          <TableCell>{data.weekLabel}</TableCell>
-                          <TableCell>{data.departmentClicks}</TableCell>
-                          <TableCell>{data.userUsageRate}%</TableCell>
-                          <TableCell>{data.inquiryCount}</TableCell>
-                          <TableCell>{data.completedCount}</TableCell>
-                          <TableCell>{data.completionRate}%</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                onClick={() => {
-                                  setWeekNumber(data.weekNumber);
-                                  setDepartmentClicks(data.departmentClicks);
-                                  setInquiryCount(data.inquiryCount);
-                                  setFillRate(data.fillRate);
-                                  setCompletedCount(data.completedCount);
-                                  setCompletionRate(data.completionRate);
-                                  setActiveTab("weekly");
-                                  toast.info(`已加载第${data.weekNumber}周数据，可进行修改`);
-                                }}
-                              >
-                                修改
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                                onClick={() => {
-                                  toast.success(`已删除第${data.weekNumber}周数据`);
-                                }}
-                              >
-                                删除
-                              </Button>
-                            </div>
-                          </TableCell>
+                  {/* 数据表格 */}
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[80px]">周次</TableHead>
+                          {weeklyFieldConfigs.slice(0, 6).map(field => (
+                            <TableHead key={field.fieldKey} className="min-w-[100px]">
+                              {field.fieldLabel}
+                              {field.unit && <span className="text-muted-foreground ml-1">({field.unit})</span>}
+                            </TableHead>
+                          ))}
+                          <TableHead className="text-right w-[100px]">操作</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {weeklyDataList.map((data) => (
+                          <TableRow key={data.id}>
+                            <TableCell className="font-medium">第{data.weekNumber}周</TableCell>
+                            {weeklyFieldConfigs.slice(0, 6).map(field => (
+                              <TableCell key={field.fieldKey}>
+                                {data.data?.[field.fieldKey] !== undefined
+                                  ? field.dataType === 'percentage'
+                                    ? `${data.data[field.fieldKey]}%`
+                                    : data.data[field.fieldKey]
+                                  : '-'}
+                              </TableCell>
+                            ))}
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2"
+                                  onClick={() => handleEditWeeklyData(data)}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-destructive hover:text-destructive"
+                                  onClick={() => handleDeleteWeeklyData(data)}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </div>
               )}
             </Card>

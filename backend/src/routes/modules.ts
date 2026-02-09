@@ -6,23 +6,27 @@ import { moduleService } from '../services/moduleService';
 import { AuthenticatedRequest, Module } from '../types';
 import { logger } from '../app';
 import { validatePaginationParams, isValidUUID } from '../utils/validation';
+import db from '../database/connection';
 
 const router = Router();
 
-// 验证 schema
+// 验证 schema - 状态字段使用字符串类型，实际验证在路由中动态进行
 const createModuleSchema = z.object({
   hospital_id: z.string().uuid(),
   name: z.string().min(1),
-  status: z.enum([
-    '运营中', '试运营', '运营调试', '期初排查', '实施交付',
-    '暂停', '挂起', '运营回复-回复商务', '运营回复-回复实施', '已立项'
-  ]),
+  status: z.string().min(1),
   reject_reason: z.string().optional(),
-  start_date: z.string().datetime(),
+  start_date: z.string().min(1), // 接受任意日期格式，在 service 层转换
   acceptance_status: z.enum(['accepted', 'pending', 'not_started']).optional(),
 });
 
 const updateModuleSchema = createModuleSchema.partial();
+
+// 获取有效的模块状态值（从运营状态表获取）
+async function getValidModuleStatuses(): Promise<string[]> {
+  const statuses = await db('operation_statuses').select('value');
+  return statuses.map((s: any) => s.value);
+}
 
 /**
  * GET /api/modules
@@ -42,7 +46,7 @@ router.get('/', authenticateToken, authorize(['admin']), async (req: Authenticat
       return; // 如果已发送响应，则返回
     }
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
 
     const { modules, total } = await moduleService.getModulesByHospital(hospital_id, {
       status: status as any,
@@ -71,7 +75,7 @@ router.get('/hospital/:hospitalId', authenticateToken, hospitalAccessMiddleware(
   try {
     const { status, acceptance_status, limit, offset } = req.query;
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
 
     const { modules, total } = await moduleService.getModulesByHospital(req.params.hospitalId, {
       status: status as any,
@@ -119,6 +123,12 @@ router.post('/', authenticateToken, authorize(['admin', 'manager', 'csm']), asyn
   try {
     const data = createModuleSchema.parse(req.body);
 
+    // 验证状态值是否有效
+    const validStatuses = await getValidModuleStatuses();
+    if (!validStatuses.includes(data.status)) {
+      return res.status(400).json({ error: `无效的状态值: ${data.status}` });
+    }
+
     const module = await moduleService.createModule(data as unknown as Omit<Module, 'id' | 'created_at' | 'updated_at'>);
 
     res.status(201).json({ data: module });
@@ -138,6 +148,14 @@ router.post('/', authenticateToken, authorize(['admin', 'manager', 'csm']), asyn
 router.put('/:id', authenticateToken, authorize(['admin', 'manager', 'csm']), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = updateModuleSchema.parse(req.body);
+
+    // 如果更新状态，验证状态值是否有效
+    if (data.status) {
+      const validStatuses = await getValidModuleStatuses();
+      if (!validStatuses.includes(data.status)) {
+        return res.status(400).json({ error: `无效的状态值: ${data.status}` });
+      }
+    }
 
     const module = await moduleService.updateModule(req.params.id, data as Partial<Module>);
 

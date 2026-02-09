@@ -96,8 +96,8 @@ echo    前端: http://localhost:5173
 echo    后端: http://localhost:3000
 echo.
 echo 🔐 测试账户:
-echo    邮箱: admin@example.com
-echo    密码: password123
+echo    用户名: admin
+echo    密码: admin123
 echo.
 echo ⏹️  关闭命令窗口以停止服务
 echo ================================

@@ -111,8 +111,8 @@ export function getProjectAcceptanceStatus(modules: Module[]): "accepted" | "pen
   return "not_started";
 }
 
-// 模块类型列表
-export const moduleTypes = ["慧检", "预问诊", "分导诊", "病历生成", "智能导诊"];
+// 模块类型列表（与数据库 module_definitions 表保持一致）
+export const moduleTypes = ["预问诊", "分导诊", "智慧检验", "门诊病历生成", "住院病历质控", "病情分析", "住院病历生成", "AI总检"];
 
 // 区域列表
 export const regions = ["全国", "南区", "北区", "上海地区", "杭州地区"];

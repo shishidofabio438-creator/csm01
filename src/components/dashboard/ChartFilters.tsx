@@ -36,7 +36,8 @@ interface ChartFiltersProps {
 }
 
 export function ChartFilters({ filters, onChange }: ChartFiltersProps) {
-  const { data: hospitals = [] } = useHospitals();
+  const { data: hospitalsData } = useHospitals();
+  const hospitals = hospitalsData || [];
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 

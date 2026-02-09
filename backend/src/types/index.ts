@@ -167,6 +167,36 @@ export interface ExcelImport {
   completed_at?: Date;
 }
 
+// 医院基线数据
+export interface HospitalBaseline {
+  id: string;
+  hospital_id: string;
+  module_name: string;
+  daily_registration: number;
+  weekly_registration: number;
+  monthly_registration: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+// 模块周运营数据
+export interface ModuleWeeklyData {
+  id: string;
+  hospital_id: string;
+  module_name: string;
+  year: number;
+  week_number: number;
+  department_clicks: number;
+  usage_rate: number;
+  inquiry_count: number;
+  fill_rate: number;
+  completed_count: number;
+  completion_rate: number;
+  created_by?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
 // API 响应类型
 export interface ApiResponse<T> {
   data?: T;

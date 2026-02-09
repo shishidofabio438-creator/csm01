@@ -48,7 +48,7 @@ router.get('/with-modules', authenticateToken, async (req: AuthenticatedRequest,
       return res.status(401).json({ error: 'User not authenticated' });
     }
 
-    const { region, province, health_level, status, search, manager_id, limit, offset } = req.query;
+    const { region, province, health_level, status, acceptance_status, search, manager_id, limit, offset } = req.query;
 
     // 根据用户角色过滤
     let filterRegion = region as string | undefined;
@@ -60,7 +60,7 @@ router.get('/with-modules', authenticateToken, async (req: AuthenticatedRequest,
       filterManagerId = req.user.id;
     }
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
     const validSearch = validateSearchString(search as string);
 
     const { hospitals, total } = await hospitalService.getHospitalsWithModules({
@@ -68,6 +68,7 @@ router.get('/with-modules', authenticateToken, async (req: AuthenticatedRequest,
       province: province as string,
       health_level: health_level as any,
       status: status as string,
+      acceptance_status: acceptance_status as string,
       search: validSearch || undefined,
       manager_id: filterManagerId,
       limit: validLimit,
@@ -104,7 +105,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Respon
       filterRegion = req.user.region;
     }
 
-    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit, offset);
+    const { limit: validLimit, offset: validOffset } = validatePaginationParams(limit as string | undefined, offset as string | undefined);
     const validSearch = validateSearchString(search as string);
 
     const { hospitals, total } = await hospitalService.getHospitals({

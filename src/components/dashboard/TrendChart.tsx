@@ -14,8 +14,9 @@ const timeRanges: { value: TimeRange; label: string }[] = [
 const lineColors = {
   预问诊: "hsl(var(--chart-1))",
   分导诊: "hsl(var(--chart-2))",
-  慧检报告: "hsl(var(--chart-3))",
-  病历生成: "hsl(var(--chart-4))",
+  智慧检验: "hsl(var(--chart-3))",
+  门诊病历生成: "hsl(var(--chart-4))",
+  住院病历质控: "hsl(var(--chart-5))",
 };
 
 export function TrendChart() {

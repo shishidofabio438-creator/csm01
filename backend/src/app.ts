@@ -26,6 +26,11 @@ import operationStatusesRouter from './routes/operationStatuses';
 import moduleDefinitionsRouter from './routes/moduleDefinitions';
 import regionsRouter from './routes/regions';
 import provincesRouter from './routes/provinces';
+import weeklyReportsRouter from './routes/weeklyReports';
+import moduleOperationalRouter from './routes/moduleOperational';
+import moduleStatusesRouter from './routes/moduleStatuses';
+import moduleFieldsRouter from './routes/moduleFields';
+import hospitalBaselineRouter from './routes/hospitalBaseline';
 
 // 创建日志记录器
 const logger = winston.createLogger({
@@ -129,6 +134,11 @@ app.use('/api/v1/operation-statuses', operationStatusesRouter);
 app.use('/api/v1/module-definitions', moduleDefinitionsRouter);
 app.use('/api/v1/regions', regionsRouter);
 app.use('/api/v1/provinces', provincesRouter);
+app.use('/api/v1/weekly-reports', weeklyReportsRouter);
+app.use('/api/v1/module-operational', moduleOperationalRouter);
+app.use('/api/v1/module-statuses', moduleStatusesRouter);
+app.use('/api/v1/module-fields', moduleFieldsRouter);
+app.use('/api/v1/hospital-baseline', hospitalBaselineRouter);
 
 // 向后兼容：不带版本前缀的路由重定向到 v1
 app.use('/api/auth', (req: Request, res: Response) => {
@@ -166,6 +176,27 @@ app.use('/api/excel-import', (req: Request, res: Response) => {
 });
 app.use('/api/dashboard', (req: Request, res: Response) => {
   res.redirect(301, `/api/v1/dashboard${req.url}`);
+});
+app.use('/api/module-fields', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/module-fields${req.url}`);
+});
+app.use('/api/hospital-baseline', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/hospital-baseline${req.url}`);
+});
+app.use('/api/module-operational', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/module-operational${req.url}`);
+});
+app.use('/api/module-statuses', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/module-statuses${req.url}`);
+});
+app.use('/api/weekly-reports', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/weekly-reports${req.url}`);
+});
+app.use('/api/module-definitions', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/module-definitions${req.url}`);
+});
+app.use('/api/operation-statuses', (req: Request, res: Response) => {
+  res.redirect(307, `/api/v1/operation-statuses${req.url}`);
 });
 
 // 404 处理

@@ -76,9 +76,10 @@ function nameToUsername(name: string): string {
 interface UserManagementProps {
   allRoles: RoleDefinition[];
   dbRoles: DbRole[];
+  onUsersChange?: () => void;  // 用户数据变更时的回调
 }
 
-export default function UserManagement({ allRoles, dbRoles }: UserManagementProps) {
+export default function UserManagement({ allRoles, dbRoles, onUsersChange }: UserManagementProps) {
   // 用户相关状态
   const [userDialog, setUserDialog] = useState(false);
   const [editUserDialog, setEditUserDialog] = useState(false);
@@ -224,6 +225,9 @@ export default function UserManagement({ allRoles, dbRoles }: UserManagementProp
       setUserDialog(false);
       setUserForm({ name: "", roles: [], region: "" });
 
+      // 通知父组件用户数据已变更
+      onUsersChange?.();
+
       toast.success(`用户 "${savedName}" 已添加`, {
         description: `账号: ${username}，初始密码: 123456`,
       });
@@ -298,6 +302,9 @@ export default function UserManagement({ allRoles, dbRoles }: UserManagementProp
       setEditingUser(null);
       setUserForm({ name: "", roles: [], region: "" });
 
+      // 通知父组件用户数据已变更
+      onUsersChange?.();
+
       toast.success(`用户 "${savedName}" 已更新`);
     } catch (error: any) {
       console.error('[UserManagement] Failed to update user:', error);
@@ -323,6 +330,9 @@ export default function UserManagement({ allRoles, dbRoles }: UserManagementProp
       const savedName = deletingUser.name;
       setDeleteUserDialog(false);
       setDeletingUser(null);
+
+      // 通知父组件用户数据已变更
+      onUsersChange?.();
 
       toast.success(`用户 "${savedName}" 已删除`);
     } catch (error: any) {
@@ -443,6 +453,12 @@ export default function UserManagement({ allRoles, dbRoles }: UserManagementProp
                     </div>
                   ))}
                 </div>
+                {userForm.roles.length > 0 && !userForm.roles.includes("csm") && !userForm.roles.includes("manager") && (
+                  <p className="text-xs text-warning flex items-center gap-1">
+                    <Shield className="h-3 w-3" />
+                    提示：未选择 CSM 或 区域负责人 角色，该用户将无法被指定为医院运营负责人
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label>所属区域 *</Label>
@@ -612,6 +628,12 @@ export default function UserManagement({ allRoles, dbRoles }: UserManagementProp
                   </div>
                 ))}
               </div>
+              {userForm.roles.length > 0 && !userForm.roles.includes("csm") && !userForm.roles.includes("manager") && (
+                <p className="text-xs text-warning flex items-center gap-1">
+                  <Shield className="h-3 w-3" />
+                  提示：未选择 CSM 或 区域负责人 角色，该用户将无法被指定为医院运营负责人
+                </p>
+              )}
             </div>
             <div className="grid gap-2">
               <Label>所属区域 *</Label>
