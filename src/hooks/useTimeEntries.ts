@@ -11,14 +11,30 @@ export function useTimeEntries() {
   useEffect(() => {
     const loadEntries = async () => {
       try {
-        // 尝试从API获取数据
-        const data = await apiClient.get('/time-entries');
-        if (data && Array.isArray(data) && data.length > 0) {
-          setEntries(data);
+        // 从API获取工时统计数据
+        const response = await apiClient.getTimeStatistics({});
+        if (response && response.data && Array.isArray(response.data)) {
+          // 转换API数据格式为TimeEntry格式
+          const timeEntries: TimeEntry[] = response.data.map((item: any) => ({
+            id: item.id,
+            hospitalId: item.hospital_id,
+            hospitalName: item.hospital_name || "未知医院",
+            moduleId: item.module_id,
+            moduleName: item.module_name || "未知模块",
+            hours: typeof item.time_spent_hours === 'number' ? item.time_spent_hours : parseFloat(item.time_spent_hours) || 0,
+            isPostAcceptance: item.is_post_acceptance || false,
+            description: item.description || "",
+            date: item.created_at ? item.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+            personName: item.created_by_name || "未知",
+            year: item.year,
+            weekNumber: item.week_number,
+          }));
+          setEntries(timeEntries);
           return;
         }
-      } catch {
-        // API不可用，尝试localStorage
+      } catch (error) {
+        console.error('Failed to load time entries from API:', error);
+        // API失败，尝试localStorage
       }
 
       // 回退到localStorage

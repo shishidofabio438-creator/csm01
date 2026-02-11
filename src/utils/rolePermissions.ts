@@ -34,9 +34,9 @@ export const DEFAULT_ROLE_STYLE = 'bg-blue/10 text-blue border-blue/30';
 
 // 系统预设角色的默认权限（首次使用时的初始值）
 export const DEFAULT_ROLE_PERMISSIONS: RolePermissions = {
-  admin: ["/", "/operation-dashboard", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq", "/data-maintenance"],
-  manager: ["/", "/operation-dashboard", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq"],
-  csm: ["/", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq"],
+  admin: ["/", "/operation-dashboard", "/projects", "/weekly-reports", "/time-statistics", "/faq", "/data-maintenance"],
+  manager: ["/", "/operation-dashboard", "/projects", "/weekly-reports", "/time-statistics", "/faq"],
+  csm: ["/", "/projects", "/time-statistics", "/faq"],
   faq_reviewer: ["/faq"],
 };
 
@@ -92,7 +92,7 @@ export function saveAllRolePermissions(permissions: RolePermissions): void {
 export function getRolePermissions(roleName: string): string[] {
   const allPermissions = getAllRolePermissions();
   // 如果角色没有配置权限，返回基础权限
-  return allPermissions[roleName] || ["/", "/projects", "/data-entry", "/faq"];
+  return allPermissions[roleName] || ["/", "/projects", "/faq"];
 }
 
 /**

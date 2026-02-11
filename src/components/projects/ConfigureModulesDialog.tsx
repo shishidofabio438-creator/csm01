@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -48,15 +48,18 @@ export function ConfigureModulesDialog({
   const [selectedModules, setSelectedModules] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const prevOpenRef = useRef(false);
 
-  // 加载模块定义列表
+  // 加载模块定义列表和初始化选中模块
   useEffect(() => {
-    if (open) {
+    // 只在对话框从关闭变为打开时初始化
+    if (open && !prevOpenRef.current) {
       loadModuleDefinitions();
       // 初始化已选中的模块
       setSelectedModules(currentModules.map(m => m.name));
     }
-  }, [open, currentModules]);
+    prevOpenRef.current = open;
+  }, [open]);
 
   const loadModuleDefinitions = async () => {
     try {
@@ -84,6 +87,14 @@ export function ConfigureModulesDialog({
 
   // 保存模块配置
   const handleSave = async () => {
+    console.log('=== handleSave started ===');
+
+    // 防止重复提交
+    if (saving) {
+      console.log('Already saving, ignoring duplicate click');
+      return;
+    }
+
     try {
       setSaving(true);
 
@@ -93,6 +104,9 @@ export function ConfigureModulesDialog({
 
       // 找出需要删除的模块（在currentModules中但不在selectedModules中）
       const modulesToRemove = currentModules.filter(m => !selectedModules.includes(m.name));
+
+      console.log('Modules to add:', modulesToAdd);
+      console.log('Modules to remove:', modulesToRemove);
 
       // 添加新模块
       for (const moduleName of modulesToAdd) {
@@ -106,14 +120,27 @@ export function ConfigureModulesDialog({
 
       // 删除移除的模块
       for (const module of modulesToRemove) {
-        await apiClient.deleteModule(module.id);
+        console.log('Deleting module:', module.id, module.name);
+        try {
+          await apiClient.deleteModule(module.id);
+          console.log('Successfully deleted module:', module.name);
+        } catch (deleteError: any) {
+          console.error('Failed to delete module:', module.name, deleteError);
+          console.error('Error response:', deleteError.response?.data);
+          throw deleteError; // 重新抛出错误以便外层 catch 捕获
+        }
       }
 
       if (modulesToAdd.length > 0 || modulesToRemove.length > 0) {
-        toast.success(`模块配置已更新`);
+        toast.success(`模块配置已更新`, { duration: 2000 });
+        // 标记需要刷新
+        onModulesUpdated();
+      } else {
+        toast.info("没有变更需要保存", { duration: 1500 });
       }
 
-      onModulesUpdated();
+      console.log('Save completed, closing dialog');
+      // 保存成功后关闭对话框
       onOpenChange(false);
     } catch (error: any) {
       console.error("Failed to update modules:", error);

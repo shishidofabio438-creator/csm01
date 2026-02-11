@@ -9,10 +9,7 @@ export interface WeeklyReport {
   year: number;
   week_number: number;
   content: string;
-  status: 'draft' | 'submitted' | 'approved' | 'rejected';
-  reviewer_id?: string;
-  reviewed_at?: Date;
-  review_comment?: string;
+  status: 'draft' | 'submitted';
   created_at: Date;
   updated_at: Date;
 }
@@ -29,12 +26,10 @@ export class WeeklyReportService {
   }): Promise<{ reports: any[]; total: number }> {
     let query = db('weekly_reports')
       .leftJoin('users as author', 'weekly_reports.author_id', 'author.id')
-      .leftJoin('users as reviewer', 'weekly_reports.reviewer_id', 'reviewer.id')
       .where('weekly_reports.hospital_id', hospitalId)
       .select(
         'weekly_reports.*',
-        'author.name as author_name',
-        'reviewer.name as reviewer_name'
+        'author.name as author_name'
       );
 
     if (params?.year) {
@@ -67,12 +62,10 @@ export class WeeklyReportService {
   async getWeeklyReportById(id: string): Promise<any | null> {
     const report = await db('weekly_reports')
       .leftJoin('users as author', 'weekly_reports.author_id', 'author.id')
-      .leftJoin('users as reviewer', 'weekly_reports.reviewer_id', 'reviewer.id')
       .where('weekly_reports.id', id)
       .select(
         'weekly_reports.*',
-        'author.name as author_name',
-        'reviewer.name as reviewer_name'
+        'author.name as author_name'
       )
       .first();
 
@@ -110,11 +103,33 @@ export class WeeklyReportService {
 
   /**
    * 更新周报
+   * 检查是否在7天编辑期内
    */
   async updateWeeklyReport(id: string, data: {
     content?: string;
     status?: 'draft' | 'submitted';
-  }): Promise<any> {
+  }, userId: string): Promise<any> {
+    // 获取周报信息
+    const report = await db('weekly_reports').where('id', id).first();
+
+    if (!report) {
+      throw new Error('Weekly report not found');
+    }
+
+    // 检查是否是作者本人
+    if (report.author_id !== userId) {
+      throw new Error('只能编辑自己创建的周报');
+    }
+
+    // 检查是否在7天编辑期内
+    const createdAt = new Date(report.created_at);
+    const now = new Date();
+    const daysDiff = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (daysDiff > 7) {
+      throw new Error('周报创建超过7天，不允许修改');
+    }
+
     const updated = await db('weekly_reports')
       .where('id', id)
       .update({
@@ -126,45 +141,41 @@ export class WeeklyReportService {
       throw new Error('Weekly report not found');
     }
 
-    logger.info(`Weekly report ${id} updated`);
-    return this.getWeeklyReportById(id);
-  }
-
-  /**
-   * 审核周报
-   */
-  async reviewWeeklyReport(id: string, data: {
-    reviewer_id: string;
-    status: 'approved' | 'rejected';
-    review_comment?: string;
-  }): Promise<any> {
-    const updated = await db('weekly_reports')
-      .where('id', id)
-      .update({
-        reviewer_id: data.reviewer_id,
-        status: data.status,
-        review_comment: data.review_comment || null,
-        reviewed_at: new Date(),
-        updated_at: new Date(),
-      });
-
-    if (!updated) {
-      throw new Error('Weekly report not found');
-    }
-
-    logger.info(`Weekly report ${id} ${data.status} by reviewer ${data.reviewer_id}`);
+    logger.info(`Weekly report ${id} updated by user ${userId}`);
     return this.getWeeklyReportById(id);
   }
 
   /**
    * 删除周报
+   * 检查是否在7天编辑期内
    */
-  async deleteWeeklyReport(id: string): Promise<void> {
+  async deleteWeeklyReport(id: string, userId: string): Promise<void> {
+    // 获取周报信息
+    const report = await db('weekly_reports').where('id', id).first();
+
+    if (!report) {
+      throw new Error('Weekly report not found');
+    }
+
+    // 检查是否是作者本人
+    if (report.author_id !== userId) {
+      throw new Error('只能删除自己创建的周报');
+    }
+
+    // 检查是否在7天编辑期内
+    const createdAt = new Date(report.created_at);
+    const now = new Date();
+    const daysDiff = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (daysDiff > 7) {
+      throw new Error('周报创建超过7天，不允许删除');
+    }
+
     const result = await db('weekly_reports').where('id', id).delete();
     if (result === 0) {
       throw new Error('Weekly report not found');
     }
-    logger.info(`Weekly report ${id} deleted`);
+    logger.info(`Weekly report ${id} deleted by user ${userId}`);
   }
 
   /**
@@ -182,6 +193,12 @@ export class WeeklyReportService {
   }
 
   private transformReport(r: any): any {
+    // 计算是否可编辑（7天内）
+    const createdAt = new Date(r.created_at);
+    const now = new Date();
+    const daysDiff = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
+    const canEdit = daysDiff <= 7;
+
     return {
       id: r.id,
       hospitalId: r.hospital_id,
@@ -191,12 +208,10 @@ export class WeeklyReportService {
       weekNumber: r.week_number,
       content: r.content,
       status: r.status,
-      reviewerId: r.reviewer_id,
-      reviewerName: r.reviewer_name,
-      reviewedAt: r.reviewed_at,
-      reviewComment: r.review_comment,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
+      canEdit, // 添加可编辑标志
+      daysOld: daysDiff, // 添加天数信息
     };
   }
 }

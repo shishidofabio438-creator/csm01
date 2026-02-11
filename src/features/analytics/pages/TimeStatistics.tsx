@@ -102,8 +102,8 @@ export default function TimeStatistics() {
 
   // 总工时统计
   const totalStats = useMemo(() => {
-    const preAcceptance = filteredTimeEntries.filter(e => !e.isPostAcceptance).reduce((sum, e) => sum + e.hours, 0);
-    const postAcceptance = filteredTimeEntries.filter(e => e.isPostAcceptance).reduce((sum, e) => sum + e.hours, 0);
+    const preAcceptance = filteredTimeEntries.filter(e => !e.isPostAcceptance).reduce((sum, e) => sum + (Number(e.hours) || 0), 0);
+    const postAcceptance = filteredTimeEntries.filter(e => e.isPostAcceptance).reduce((sum, e) => sum + (Number(e.hours) || 0), 0);
     return { preAcceptance, postAcceptance, total: preAcceptance + postAcceptance };
   }, [filteredTimeEntries]);
 
@@ -119,7 +119,7 @@ export default function TimeStatistics() {
       { key: "hospitalName", header: "医院" },
       { key: "moduleName", header: "模块" },
       { key: "personName", header: "人员" },
-      { key: "hours", header: "工时(小时)" },
+      { key: "hours", header: "工时(小时)", transform: (val) => typeof val === 'number' ? val.toFixed(1) : val },
       { key: "isPostAcceptance", header: "类型", transform: (val) => val ? "验收后" : "验收前" },
       { key: "description", header: "描述" },
     ];
@@ -205,7 +205,7 @@ export default function TimeStatistics() {
               </div>
               <div>
                 <p className="text-base text-muted-foreground">总工时</p>
-                <p className="text-2xl font-bold">{totalStats.total}h</p>
+                <p className="text-2xl font-bold">{totalStats.total.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -216,7 +216,7 @@ export default function TimeStatistics() {
               </div>
               <div>
                 <p className="text-base text-muted-foreground">验收后工时</p>
-                <p className="text-2xl font-bold text-success">{totalStats.postAcceptance}h</p>
+                <p className="text-2xl font-bold text-success">{totalStats.postAcceptance.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -227,7 +227,7 @@ export default function TimeStatistics() {
               </div>
               <div>
                 <p className="text-base text-muted-foreground">验收前工时</p>
-                <p className="text-2xl font-bold text-warning">{totalStats.preAcceptance}h</p>
+                <p className="text-2xl font-bold text-warning">{totalStats.preAcceptance.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -293,9 +293,9 @@ export default function TimeStatistics() {
                       {hospitalStats.map((stat) => (
                         <TableRow key={stat.id}>
                           <TableCell className="font-medium">{stat.hospitalName}</TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
+                          <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -353,9 +353,9 @@ export default function TimeStatistics() {
                           <TableCell className="font-medium">
                             <Badge variant="outline">{stat.moduleName}</Badge>
                           </TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
+                          <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -404,9 +404,9 @@ export default function TimeStatistics() {
                       {personStats.map((stat) => (
                         <TableRow key={stat.id}>
                           <TableCell className="font-medium">{stat.personName}</TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
+                          <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -453,7 +453,7 @@ export default function TimeStatistics() {
                             <Badge variant="outline">{entry.moduleName}</Badge>
                           </TableCell>
                           <TableCell>{entry.personName}</TableCell>
-                          <TableCell className="text-right font-medium">{entry.hours}h</TableCell>
+                          <TableCell className="text-right font-medium">{entry.hours.toFixed(1)}h</TableCell>
                           <TableCell>
                             <Badge 
                               variant="outline" 
@@ -520,7 +520,7 @@ export default function TimeStatistics() {
                     <p><strong>日期：</strong>{deleteConfirmEntry.date}</p>
                     <p><strong>医院：</strong>{deleteConfirmEntry.hospitalName}</p>
                     <p><strong>模块：</strong>{deleteConfirmEntry.moduleName}</p>
-                    <p><strong>工时：</strong>{deleteConfirmEntry.hours}小时</p>
+                    <p><strong>工时：</strong>{deleteConfirmEntry.hours.toFixed(1)}小时</p>
                   </div>
                 )}
               </AlertDialogDescription>

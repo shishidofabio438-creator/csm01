@@ -9,15 +9,14 @@ import Login from "./pages/Login";
 import Index from "./pages/Index";
 import ProjectList from "./pages/ProjectList";
 import ProjectDetail from "./pages/ProjectDetail";
-import DataEntry from "./pages/DataEntry";
 import DataMaintenance from "./pages/DataMaintenance";
 import FAQList from "./pages/FAQList";
 import FAQEditor from "./pages/FAQEditor";
 import OperationDashboard from "./pages/OperationDashboard";
 import TimeStatistics from "./pages/TimeStatistics";
+import WeeklyReportManagement from "./pages/WeeklyReportManagement";
 import RoleManagement from "./pages/RoleManagement";
 import UserManagement from "./pages/UserManagement";
-import ProductModules from "./pages/ProductModules";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -75,26 +74,10 @@ const App = () => (
             }
           />
           <Route
-            path="/data-entry"
-            element={
-              <ProtectedRoute>
-                <DataEntry />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/data-maintenance"
             element={
               <ProtectedRoute requiredRoles={['admin']}>
                 <DataMaintenance />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/product-modules"
-            element={
-              <ProtectedRoute>
-                <ProductModules />
               </ProtectedRoute>
             }
           />
@@ -116,6 +99,14 @@ const App = () => (
           />
 
           {/* 管理路由 */}
+          <Route
+            path="/weekly-reports"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'manager']}>
+                <WeeklyReportManagement />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/admin/roles"
             element={

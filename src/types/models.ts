@@ -289,6 +289,7 @@ export interface Project {
   };
   modules: ProjectModule[];
   healthLevel: HealthLevel;
+  healthScore?: number;
   operationStatus?: string;
   launchDate?: string;
   operationLogs: ProjectOperationLog[];

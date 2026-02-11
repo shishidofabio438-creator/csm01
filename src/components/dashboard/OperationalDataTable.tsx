@@ -201,32 +201,47 @@ export function OperationalDataTable({ onTrendDataChange }: OperationalDataTable
 
   return (
     <div className="space-y-4">
-      {/* 时间维度汇总卡片 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {moduleTypes.map((moduleName) => {
-          const stats = moduleStats.find(s => s.moduleName === moduleName);
-          return (
-            <Card 
-              key={moduleName} 
-              className="cursor-pointer hover:border-primary/50 transition-colors"
-              onClick={() => onTrendDataChange?.(moduleName, timeDimension)}
-            >
-              <CardContent className="pt-4">
-                <div className="flex items-center justify-between mb-2">
-                  <Badge variant="outline">{moduleName}</Badge>
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
+      {/* 业务模块运营趋势 */}
+      <Card className="p-4">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold">业务模块运营趋势</h3>
+            <Badge variant="outline" className="text-xs">
+              {moduleTypes.length}个模块
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3">
+            {moduleTypes.map((moduleName) => {
+              const stats = moduleStats.find(s => s.moduleName === moduleName);
+              return (
+                <div
+                  key={moduleName}
+                  className="group relative p-3 rounded-lg border bg-card hover:border-primary/50 hover:shadow-sm transition-all cursor-pointer"
+                  onClick={() => onTrendDataChange?.(moduleName, timeDimension)}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-medium text-muted-foreground truncate" title={moduleName}>
+                        {moduleName}
+                      </span>
+                      <TrendingUp className="h-3 w-3 text-muted-foreground flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-lg font-bold leading-none">
+                        {(stats?.totalUsage || 0).toLocaleString()}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground leading-tight">
+                        {stats?.avgCompletionRate || 0}% · {stats?.recordCount || 0}家
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-2xl font-bold">{(stats?.totalUsage || 0).toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">
-                    完成率 {stats?.avgCompletionRate || 0}% · {stats?.recordCount || 0}条记录
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
 
       {/* 筛选和操作栏 */}
       <Card className="p-4">
@@ -503,6 +518,7 @@ export function OperationalDataTable({ onTrendDataChange }: OperationalDataTable
                 <Label>使用量</Label>
                 <Input
                   type="number"
+                  min="0"
                   value={formData.usageCount}
                   onChange={(e) => setFormData({ ...formData, usageCount: parseInt(e.target.value) || 0 })}
                 />
@@ -511,6 +527,7 @@ export function OperationalDataTable({ onTrendDataChange }: OperationalDataTable
                 <Label>活跃用户</Label>
                 <Input
                   type="number"
+                  min="0"
                   value={formData.activeUsers}
                   onChange={(e) => setFormData({ ...formData, activeUsers: parseInt(e.target.value) || 0 })}
                 />

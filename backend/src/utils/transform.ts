@@ -108,6 +108,7 @@ export function transformHospitalForApi(hospital: any): any {
       name: hospital.manager_name || '未分配',
     },
     healthLevel: hospital.health_level,
+    healthScore: hospital.health_score,
     launchDate: hospital.launch_date,
     createdAt: hospital.created_at,
     updatedAt: hospital.updated_at,
@@ -142,6 +143,7 @@ export function transformHospitalWithModulesForApi(hospital: any): any {
       name: hospital.manager_name || '未分配',
     },
     healthLevel: hospital.healthLevel || hospital.health_level,
+    healthScore: hospital.healthScore || hospital.health_score,
     operationStatus: hospital.operationStatus || hospital.aggregatedStatus,
     launchDate: formattedLaunchDate,
     modules: hospital.modules ? hospital.modules.map((m: any) => ({

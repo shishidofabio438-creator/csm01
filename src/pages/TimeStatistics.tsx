@@ -38,7 +38,6 @@ import {
   Trash2
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { cn } from "@/lib/utils";
 import { 
   getTimeStatsByHospital, 
   getTimeStatsByModule, 
@@ -102,8 +101,8 @@ export default function TimeStatistics() {
 
   // 总工时统计
   const totalStats = useMemo(() => {
-    const preAcceptance = filteredTimeEntries.filter(e => !e.isPostAcceptance).reduce((sum, e) => sum + e.hours, 0);
-    const postAcceptance = filteredTimeEntries.filter(e => e.isPostAcceptance).reduce((sum, e) => sum + e.hours, 0);
+    const preAcceptance = filteredTimeEntries.filter(e => !e.isPostAcceptance).reduce((sum, e) => sum + (Number(e.hours) || 0), 0);
+    const postAcceptance = filteredTimeEntries.filter(e => e.isPostAcceptance).reduce((sum, e) => sum + (Number(e.hours) || 0), 0);
     return { preAcceptance, postAcceptance, total: preAcceptance + postAcceptance };
   }, [filteredTimeEntries]);
 
@@ -119,15 +118,23 @@ export default function TimeStatistics() {
       { key: "hospitalName", header: "医院" },
       { key: "moduleName", header: "模块" },
       { key: "personName", header: "人员" },
-      { key: "hours", header: "工时(小时)" },
-      { key: "isPostAcceptance", header: "类型", transform: (val) => val ? "验收后" : "验收前" },
+      {
+        key: "preAcceptanceHours",
+        header: "验收前工时(小时)",
+        transform: (_val, row: any) => row.isPostAcceptance ? "0.0" : (typeof row.hours === 'number' ? row.hours.toFixed(1) : row.hours)
+      },
+      {
+        key: "postAcceptanceHours",
+        header: "验收后工时(小时)",
+        transform: (_val, row: any) => row.isPostAcceptance ? (typeof row.hours === 'number' ? row.hours.toFixed(1) : row.hours) : "0.0"
+      },
       { key: "description", header: "描述" },
     ];
-    
-    const dateRangeStr = startDate || endDate 
+
+    const dateRangeStr = startDate || endDate
       ? `_${startDate ? format(startDate, "yyyyMMdd") : "开始"}_${endDate ? format(endDate, "yyyyMMdd") : "结束"}`
       : "";
-    
+
     exportToExcel(filteredTimeEntries, columns, `工时明细${dateRangeStr}`);
     toast({ title: "导出成功", description: `已导出 ${filteredTimeEntries.length} 条工时记录` });
   };
@@ -179,20 +186,97 @@ export default function TimeStatistics() {
 
         {/* 日期范围筛选 */}
         <Card className="p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <span className="text-base font-medium">日期范围筛选：</span>
-            <DateRangeFilter
-              startDate={startDate}
-              endDate={endDate}
-              onStartDateChange={setStartDate}
-              onEndDateChange={setEndDate}
-              onClear={handleClearDateFilter}
-            />
-            {(startDate || endDate) && (
-              <Badge variant="secondary" className="text-xs">
-                筛选结果：{filteredTimeEntries.length} 条记录
-              </Badge>
-            )}
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <span className="text-base font-medium">日期范围筛选：</span>
+              <DateRangeFilter
+                startDate={startDate}
+                endDate={endDate}
+                onStartDateChange={setStartDate}
+                onEndDateChange={setEndDate}
+                onClear={handleClearDateFilter}
+              />
+              {(startDate || endDate) && (
+                <Badge variant="secondary" className="text-xs">
+                  筛选结果：{filteredTimeEntries.length} 条记录
+                </Badge>
+              )}
+            </div>
+
+            {/* 快捷时间筛选 */}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date();
+                  const dayOfWeek = today.getDay();
+                  const monday = new Date(today);
+                  monday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+                  const sunday = new Date(monday);
+                  sunday.setDate(monday.getDate() + 6);
+                  setStartDate(monday);
+                  setEndDate(sunday);
+                }}
+              >
+                本周
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date();
+                  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+                  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+                  setStartDate(firstDay);
+                  setEndDate(lastDay);
+                }}
+              >
+                本月
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date();
+                  const lastWeekMonday = new Date(today);
+                  const dayOfWeek = today.getDay();
+                  lastWeekMonday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1) - 7);
+                  const lastWeekSunday = new Date(lastWeekMonday);
+                  lastWeekSunday.setDate(lastWeekMonday.getDate() + 6);
+                  setStartDate(lastWeekMonday);
+                  setEndDate(lastWeekSunday);
+                }}
+              >
+                上周
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date();
+                  const firstDay = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                  const lastDay = new Date(today.getFullYear(), today.getMonth(), 0);
+                  setStartDate(firstDay);
+                  setEndDate(lastDay);
+                }}
+              >
+                上月
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date();
+                  const firstDay = new Date(today.getFullYear(), 0, 1);
+                  const lastDay = new Date(today.getFullYear(), 11, 31);
+                  setStartDate(firstDay);
+                  setEndDate(lastDay);
+                }}
+              >
+                本年
+              </Button>
+            </div>
           </div>
         </Card>
 
@@ -203,9 +287,17 @@ export default function TimeStatistics() {
               <div className="p-2 rounded-lg bg-primary/10">
                 <Clock className="h-5 w-5 text-primary" />
               </div>
-              <div>
-                <p className="text-base text-muted-foreground">总工时</p>
-                <p className="text-2xl font-bold">{totalStats.total}h</p>
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">
+                  总工时
+                  {(startDate || endDate) && (
+                    <span className="ml-1 text-xs">
+                      ({startDate ? format(startDate, "MM/dd") : "开始"} - {endDate ? format(endDate, "MM/dd") : "至今"})
+                    </span>
+                  )}
+                  {!startDate && !endDate && <span className="ml-1 text-xs">(全部)</span>}
+                </p>
+                <p className="text-2xl font-bold">{totalStats.total.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -214,9 +306,17 @@ export default function TimeStatistics() {
               <div className="p-2 rounded-lg bg-success/10">
                 <CheckCircle className="h-5 w-5 text-success" />
               </div>
-              <div>
-                <p className="text-base text-muted-foreground">验收后工时</p>
-                <p className="text-2xl font-bold text-success">{totalStats.postAcceptance}h</p>
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">
+                  验收后工时
+                  {(startDate || endDate) && (
+                    <span className="ml-1 text-xs">
+                      ({startDate ? format(startDate, "MM/dd") : "开始"} - {endDate ? format(endDate, "MM/dd") : "至今"})
+                    </span>
+                  )}
+                  {!startDate && !endDate && <span className="ml-1 text-xs">(全部)</span>}
+                </p>
+                <p className="text-2xl font-bold text-success">{totalStats.postAcceptance.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -225,9 +325,17 @@ export default function TimeStatistics() {
               <div className="p-2 rounded-lg bg-warning/10">
                 <AlertCircle className="h-5 w-5 text-warning" />
               </div>
-              <div>
-                <p className="text-base text-muted-foreground">验收前工时</p>
-                <p className="text-2xl font-bold text-warning">{totalStats.preAcceptance}h</p>
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">
+                  验收前工时
+                  {(startDate || endDate) && (
+                    <span className="ml-1 text-xs">
+                      ({startDate ? format(startDate, "MM/dd") : "开始"} - {endDate ? format(endDate, "MM/dd") : "至今"})
+                    </span>
+                  )}
+                  {!startDate && !endDate && <span className="ml-1 text-xs">(全部)</span>}
+                </p>
+                <p className="text-2xl font-bold text-warning">{totalStats.preAcceptance.toFixed(1)}h</p>
               </div>
             </div>
           </Card>
@@ -293,9 +401,9 @@ export default function TimeStatistics() {
                       {hospitalStats.map((stat) => (
                         <TableRow key={stat.id}>
                           <TableCell className="font-medium">{stat.hospitalName}</TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
+                          <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -353,9 +461,9 @@ export default function TimeStatistics() {
                           <TableCell className="font-medium">
                             <Badge variant="outline">{stat.moduleName}</Badge>
                           </TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
+                          <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                          <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -367,53 +475,54 @@ export default function TimeStatistics() {
 
           {/* 人员维度 */}
           <TabsContent value="person" className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">人员工时分布</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={personStats}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="personName" />
-                      <YAxis />
-                      <Tooltip />
-                      <Legend />
-                      <Bar dataKey="postAcceptance" name="验收后" fill="hsl(var(--success))" />
-                      <Bar dataKey="preAcceptance" name="验收前" fill="hsl(var(--warning))" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">人员工时统计表</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>人员</TableHead>
-                        <TableHead className="text-right">验收前</TableHead>
-                        <TableHead className="text-right">验收后</TableHead>
-                        <TableHead className="text-right">合计</TableHead>
+            {/* 图表 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">人员工时分布</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={400}>
+                  <BarChart data={personStats}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="personName" angle={-45} textAnchor="end" height={100} />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="postAcceptance" name="验收后" fill="hsl(var(--success))" />
+                    <Bar dataKey="preAcceptance" name="验收前" fill="hsl(var(--warning))" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            {/* 统计表 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">人员工时统计表</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>人员</TableHead>
+                      <TableHead className="text-right">验收前</TableHead>
+                      <TableHead className="text-right">验收后</TableHead>
+                      <TableHead className="text-right">合计</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {personStats.map((stat) => (
+                      <TableRow key={stat.id}>
+                        <TableCell className="font-medium">{stat.personName}</TableCell>
+                        <TableCell className="text-right text-warning">{stat.preAcceptance.toFixed(1)}h</TableCell>
+                        <TableCell className="text-right text-success">{stat.postAcceptance.toFixed(1)}h</TableCell>
+                        <TableCell className="text-right font-medium">{stat.total.toFixed(1)}h</TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {personStats.map((stat) => (
-                        <TableRow key={stat.id}>
-                          <TableCell className="font-medium">{stat.personName}</TableCell>
-                          <TableCell className="text-right text-warning">{stat.preAcceptance}h</TableCell>
-                          <TableCell className="text-right text-success">{stat.postAcceptance}h</TableCell>
-                          <TableCell className="text-right font-medium">{stat.total}h</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="list" className="space-y-4">
@@ -434,40 +543,34 @@ export default function TimeStatistics() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>日期</TableHead>
-                        <TableHead>医院</TableHead>
-                        <TableHead>模块</TableHead>
-                        <TableHead>人员</TableHead>
-                        <TableHead className="text-right">工时</TableHead>
-                        <TableHead>类型</TableHead>
-                        <TableHead>描述</TableHead>
-                        <TableHead className="text-center">操作</TableHead>
+                        <TableHead className="w-[100px]">年份</TableHead>
+                        <TableHead className="w-[80px]">周数</TableHead>
+                        <TableHead className="w-[150px]">医院</TableHead>
+                        <TableHead className="w-[130px]">模块</TableHead>
+                        <TableHead className="w-[110px]">人员</TableHead>
+                        <TableHead className="text-right w-[100px]">验收前工时</TableHead>
+                        <TableHead className="text-right w-[100px]">验收后工时</TableHead>
+                        <TableHead className="w-[200px]">描述</TableHead>
+                        <TableHead className="text-center w-[100px]">操作</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredTimeEntries.map((entry) => (
                         <TableRow key={entry.id}>
-                          <TableCell>{entry.date}</TableCell>
+                          <TableCell className="whitespace-nowrap">{entry.year || new Date(entry.date).getFullYear()}</TableCell>
+                          <TableCell className="whitespace-nowrap">第{entry.weekNumber || '-'}周</TableCell>
                           <TableCell className="font-medium">{entry.hospitalName}</TableCell>
                           <TableCell>
-                            <Badge variant="outline">{entry.moduleName}</Badge>
+                            <Badge variant="outline" className="whitespace-nowrap">{entry.moduleName}</Badge>
                           </TableCell>
                           <TableCell>{entry.personName}</TableCell>
-                          <TableCell className="text-right font-medium">{entry.hours}h</TableCell>
-                          <TableCell>
-                            <Badge 
-                              variant="outline" 
-                              className={cn(
-                                "text-xs",
-                                entry.isPostAcceptance 
-                                  ? "bg-success/10 text-success border-success/30" 
-                                  : "bg-warning/10 text-warning border-warning/30"
-                              )}
-                            >
-                              {entry.isPostAcceptance ? "验收后" : "验收前"}
-                            </Badge>
+                          <TableCell className="text-right text-warning font-medium whitespace-nowrap">
+                            {entry.isPostAcceptance ? "-" : `${entry.hours.toFixed(1)}h`}
                           </TableCell>
-                          <TableCell className="text-muted-foreground max-w-[150px] truncate">
+                          <TableCell className="text-right text-success font-medium whitespace-nowrap">
+                            {entry.isPostAcceptance ? `${entry.hours.toFixed(1)}h` : "-"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
                             {entry.description || "-"}
                           </TableCell>
                           <TableCell>
@@ -520,7 +623,7 @@ export default function TimeStatistics() {
                     <p><strong>日期：</strong>{deleteConfirmEntry.date}</p>
                     <p><strong>医院：</strong>{deleteConfirmEntry.hospitalName}</p>
                     <p><strong>模块：</strong>{deleteConfirmEntry.moduleName}</p>
-                    <p><strong>工时：</strong>{deleteConfirmEntry.hours}小时</p>
+                    <p><strong>工时：</strong>{deleteConfirmEntry.hours.toFixed(1)}小时</p>
                   </div>
                 )}
               </AlertDialogDescription>

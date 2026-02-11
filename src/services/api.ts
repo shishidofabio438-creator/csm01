@@ -2,7 +2,7 @@
 
 import axios, { AxiosInstance, AxiosError } from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3004/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3004/api/v1';
 
 interface ApiResponse<T> {
   data?: T;
@@ -328,6 +328,11 @@ class ApiClient {
     return response.data.data;
   }
 
+  async deleteTimeStatistics(id: string) {
+    const response = await this.client.delete(`/time-statistics/${id}`);
+    return response.data;
+  }
+
   async batchImportTimeStatistics(data: any[]) {
     const response = await this.client.post<ApiResponse<any>>('/time-statistics/batch', data);
     return response.data;
@@ -501,6 +506,33 @@ class ApiClient {
     const response = await this.client.post<ApiResponse<any>>(`/roles/${roleId}/permissions/toggle`, {
       menuUrl,
     });
+    return response.data;
+  }
+
+  // 角色二级权限 API
+  async getAllRoleSecondaryPermissions() {
+    const response = await this.client.get<ApiResponse<any>>('/roles/secondary-permissions');
+    return response.data.permissions || {};
+  }
+
+  async getRoleSecondaryPermissions(roleId: string) {
+    const response = await this.client.get<ApiResponse<any>>(`/roles/${roleId}/secondary-permissions`);
+    return response.data.permissions || {};
+  }
+
+  async setRoleSecondaryPermissions(roleId: string, pageKey: string, permissions: string[]) {
+    const response = await this.client.put<ApiResponse<any>>(
+      `/roles/${roleId}/secondary-permissions/${pageKey}`,
+      { permissions }
+    );
+    return response.data;
+  }
+
+  async toggleRoleSecondaryPermission(roleId: string, pageKey: string, secondaryKey: string) {
+    const response = await this.client.post<ApiResponse<any>>(
+      `/roles/${roleId}/secondary-permissions/toggle`,
+      { pageKey, secondaryKey }
+    );
     return response.data;
   }
 
@@ -794,6 +826,21 @@ class ApiClient {
     return response.data.data || [];
   }
 
+  async getAllWeeklyData(params?: {
+    hospital_id?: string;
+    module_name?: string;
+    year?: number;
+    week_number?: number;
+    limit?: number;
+    offset?: number;
+  }) {
+    const response = await this.client.get<PaginatedResponse<any>>(
+      `/module-operational/weekly-data`,
+      { params }
+    );
+    return response.data;
+  }
+
   // 模块状态 API
   async getModuleStatuses() {
     const response = await this.client.get<ApiResponse<any>>('/module-statuses');
@@ -1011,6 +1058,14 @@ class ApiClient {
       params: { fields: fields.join(',') }
     });
     return response.data.data || {};
+  }
+
+  /**
+   * 获取医院健康度详情
+   */
+  async getHospitalHealthScore(hospitalId: string) {
+    const response = await this.client.get<{ data: any }>(`/hospitals/${hospitalId}/health-score`);
+    return response.data.data;
   }
 }
 

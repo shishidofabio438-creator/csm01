@@ -5,6 +5,7 @@ import { hospitalAccessMiddleware } from '../middleware/permissions';
 import { timeStatisticsService } from '../services/timeStatisticsService';
 import { AuthenticatedRequest, TimeStatistics } from '../types';
 import { logger } from '../app';
+import db from '../database/connection';
 
 const router = Router();
 
@@ -15,6 +16,7 @@ const createTimeStatisticsSchema = z.object({
   year: z.number().int().min(2000).max(2100),
   week_number: z.number().int().min(1).max(53),
   time_spent_hours: z.number().nonnegative(),
+  is_post_acceptance: z.boolean().default(false),
   description: z.string().optional(),
 });
 
@@ -22,20 +24,49 @@ const batchImportSchema = z.array(createTimeStatisticsSchema);
 
 /**
  * GET /api/time-statistics
- * 获取时间统计数据
+ * 获取时间统计数据（根据用户角色过滤）
  */
 router.get('/', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { hospital_id, module_id, year, week_number, limit, offset } = req.query;
 
-    const { data, total } = await timeStatisticsService.getTimeStatistics({
+    // 基础过滤条件
+    let filters: any = {
       hospital_id: hospital_id as string,
       module_id: module_id as string,
       year: year ? parseInt(year as string) : undefined,
       week_number: week_number ? parseInt(week_number as string) : undefined,
       limit: limit ? parseInt(limit as string) : 100,
       offset: offset ? parseInt(offset as string) : 0,
-    });
+    };
+
+    // 根据用户角色添加医院过滤
+    if (!req.user?.roles?.includes('admin')) {
+      // 如果不是 admin，需要过滤医院
+      let hospitalIds: string[] = [];
+
+      if (req.user?.roles?.includes('manager') && req.user.region) {
+        // 区域负责人：获取所属区域的所有医院
+        const hospitals = await db('hospitals').where('region', req.user.region).select('id');
+        hospitalIds = hospitals.map(h => h.id);
+      } else if (req.user?.roles?.includes('csm')) {
+        // CSM：只能看到自己负责的医院
+        const hospitals = await db('hospitals').where('manager_id', req.user.id).select('id');
+        hospitalIds = hospitals.map(h => h.id);
+      }
+
+      // 如果指定了 hospital_id，检查是否在允许的列表中
+      if (hospital_id) {
+        if (!hospitalIds.includes(hospital_id as string)) {
+          return res.status(403).json({ error: 'Access denied to this hospital' });
+        }
+      } else {
+        // 如果没有指定 hospital_id，添加医院过滤
+        filters.hospital_ids = hospitalIds;
+      }
+    }
+
+    const { data, total } = await timeStatisticsService.getTimeStatistics(filters);
 
     res.json({
       data,
@@ -82,14 +113,23 @@ router.get('/hospital/:hospitalId', authenticateToken, hospitalAccessMiddleware(
  */
 router.post('/', authenticateToken, authorize(['admin', 'manager', 'csm']), async (req: AuthenticatedRequest, res: Response) => {
   try {
+    logger.info('Received time statistics data:', JSON.stringify(req.body, null, 2));
+
     const data = createTimeStatisticsSchema.parse(req.body);
 
-    const result = await timeStatisticsService.upsertTimeStatistics(data as Omit<TimeStatistics, 'id' | 'created_at' | 'updated_at'>);
+    // 添加创建人信息
+    const dataWithUser = {
+      ...data,
+      created_by: req.user?.id,
+    };
+
+    const result = await timeStatisticsService.upsertTimeStatistics(dataWithUser as Omit<TimeStatistics, 'id' | 'created_at' | 'updated_at'>);
 
     res.status(201).json({ data: result });
   } catch (error: any) {
     logger.error('Create time statistics error:', error);
     if (error instanceof z.ZodError) {
+      logger.error('Validation errors:', JSON.stringify(error.errors, null, 2));
       return res.status(400).json({ error: 'Validation failed', details: error.errors });
     }
     res.status(400).json({ error: error.message });

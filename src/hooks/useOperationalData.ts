@@ -11,11 +11,11 @@ export interface OperationalRecord {
   month: number;
   week: number;
   quarter: number;
-  // 核心指标
-  usageCount: number; // 使用量
-  activeUsers: number; // 活跃用户
-  completionRate: number; // 完成率 (%)
-  satisfactionRate: number; // 满意度 (%)
+  // 核心指标 (映射自 module_weekly_data 表)
+  usageCount: number; // 使用量 (对应 department_clicks - 科室点击量)
+  activeUsers: number; // 活跃用户 (对应 inquiry_count - 问询量)
+  completionRate: number; // 完成率 (%) (对应 completion_rate)
+  satisfactionRate: number; // 满意度 (%) (对应 usage_rate - 使用率)
   // 元数据
   createdAt: string;
   updatedAt: string;
@@ -29,46 +29,37 @@ const STORAGE_KEY = "operational_data";
 // 从API加载运营数据
 async function loadOperationalDataFromAPI(): Promise<OperationalRecord[]> {
   try {
-    const hospitals = await apiClient.get('/hospitals/with-modules');
-    if (!hospitals || !Array.isArray(hospitals) || hospitals.length === 0) {
+    const response = await apiClient.getAllWeeklyData();
+    if (!response || !response.data || !Array.isArray(response.data)) {
       return [];
     }
 
-    const records: OperationalRecord[] = [];
-    hospitals.forEach((hospital: any) => {
-      const modules = hospital.modules || [];
-      modules.forEach((mod: any) => {
-        for (let weekOffset = 0; weekOffset < 12; weekOffset++) {
-          const date = new Date();
-          date.setDate(date.getDate() - weekOffset * 7);
+    const records: OperationalRecord[] = response.data.map((item: any) => {
+      const date = new Date(item.year, 0, 1 + (item.week_number - 1) * 7);
+      const month = date.getMonth() + 1;
+      const quarter = Math.ceil(month / 3);
 
-          const year = date.getFullYear();
-          const month = date.getMonth() + 1;
-          const week = getWeekNumber(date);
-          const quarter = Math.ceil(month / 3);
-
-          records.push({
-            id: `op_${hospital.id}_${mod.id}_${year}_w${week}`,
-            hospitalId: hospital.id,
-            hospitalName: hospital.name,
-            moduleName: mod.name,
-            year,
-            month,
-            week,
-            quarter,
-            usageCount: 0,
-            activeUsers: 0,
-            completionRate: 0,
-            satisfactionRate: 0,
-            createdAt: date.toISOString(),
-            updatedAt: date.toISOString(),
-          });
-        }
-      });
+      return {
+        id: item.id,
+        hospitalId: item.hospital_id,
+        hospitalName: item.hospital_name || "未知医院",
+        moduleName: item.module_name,
+        year: item.year,
+        month: month,
+        week: item.week_number,
+        quarter: quarter,
+        usageCount: item.department_clicks || 0,
+        activeUsers: item.inquiry_count || 0,
+        completionRate: item.completion_rate || 0,
+        satisfactionRate: item.usage_rate || 0,
+        createdAt: item.created_at,
+        updatedAt: item.updated_at,
+      };
     });
 
     return records;
-  } catch {
+  } catch (error) {
+    console.error('Failed to load operational data from API:', error);
     return [];
   }
 }
@@ -82,33 +73,21 @@ function getWeekNumber(date: Date): number {
 
 export function useOperationalData() {
   const [records, setRecords] = useState<OperationalRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadData = async () => {
-      // 先尝试localStorage
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        try {
-          setRecords(JSON.parse(stored));
-          return;
-        } catch {
-          // 解析失败，从API加载
-        }
-      }
-
+      setLoading(true);
       // 从API加载
       const apiData = await loadOperationalDataFromAPI();
-      if (apiData.length > 0) {
-        setRecords(apiData);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(apiData));
-      }
+      setRecords(apiData);
+      setLoading(false);
     };
     loadData();
   }, []);
 
   const saveRecords = (newRecords: OperationalRecord[]) => {
     setRecords(newRecords);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newRecords));
   };
 
   const addRecord = (record: Omit<OperationalRecord, "id" | "createdAt" | "updatedAt">) => {
@@ -256,6 +235,7 @@ export function useOperationalData() {
 
   return {
     records,
+    loading,
     addRecord,
     addRecords,
     updateRecord,

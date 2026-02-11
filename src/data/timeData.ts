@@ -18,6 +18,8 @@ export interface TimeEntry {
   hours: number;
   isPostAcceptance: boolean;
   description?: string;
+  year?: number;
+  weekNumber?: number;
 }
 
 // ============================================================
@@ -29,6 +31,7 @@ export function getTimeStatsByHospital(entries: TimeEntry[]) {
   const stats: Record<string, { hospitalName: string; preAcceptance: number; postAcceptance: number; total: number }> = {};
 
   entries.forEach(entry => {
+    const hours = Number(entry.hours) || 0;
     if (!stats[entry.hospitalId]) {
       stats[entry.hospitalId] = {
         hospitalName: entry.hospitalName,
@@ -38,11 +41,11 @@ export function getTimeStatsByHospital(entries: TimeEntry[]) {
       };
     }
     if (entry.isPostAcceptance) {
-      stats[entry.hospitalId].postAcceptance += entry.hours;
+      stats[entry.hospitalId].postAcceptance += hours;
     } else {
-      stats[entry.hospitalId].preAcceptance += entry.hours;
+      stats[entry.hospitalId].preAcceptance += hours;
     }
-    stats[entry.hospitalId].total += entry.hours;
+    stats[entry.hospitalId].total += hours;
   });
 
   return Object.entries(stats).map(([id, data]) => ({ id, ...data }));
@@ -53,6 +56,7 @@ export function getTimeStatsByModule(entries: TimeEntry[]) {
   const stats: Record<string, { moduleName: string; preAcceptance: number; postAcceptance: number; total: number }> = {};
 
   entries.forEach(entry => {
+    const hours = Number(entry.hours) || 0;
     if (!stats[entry.moduleName]) {
       stats[entry.moduleName] = {
         moduleName: entry.moduleName,
@@ -62,11 +66,11 @@ export function getTimeStatsByModule(entries: TimeEntry[]) {
       };
     }
     if (entry.isPostAcceptance) {
-      stats[entry.moduleName].postAcceptance += entry.hours;
+      stats[entry.moduleName].postAcceptance += hours;
     } else {
-      stats[entry.moduleName].preAcceptance += entry.hours;
+      stats[entry.moduleName].preAcceptance += hours;
     }
-    stats[entry.moduleName].total += entry.hours;
+    stats[entry.moduleName].total += hours;
   });
 
   return Object.entries(stats).map(([name, data]) => ({ id: name, ...data }));
@@ -77,6 +81,7 @@ export function getTimeStatsByPerson(entries: TimeEntry[]) {
   const stats: Record<string, { personName: string; preAcceptance: number; postAcceptance: number; total: number }> = {};
 
   entries.forEach(entry => {
+    const hours = Number(entry.hours) || 0;
     if (!stats[entry.personName]) {
       stats[entry.personName] = {
         personName: entry.personName,
@@ -86,11 +91,11 @@ export function getTimeStatsByPerson(entries: TimeEntry[]) {
       };
     }
     if (entry.isPostAcceptance) {
-      stats[entry.personName].postAcceptance += entry.hours;
+      stats[entry.personName].postAcceptance += hours;
     } else {
-      stats[entry.personName].preAcceptance += entry.hours;
+      stats[entry.personName].preAcceptance += hours;
     }
-    stats[entry.personName].total += entry.hours;
+    stats[entry.personName].total += hours;
   });
 
   return Object.entries(stats).map(([name, data]) => ({ id: name, ...data }));

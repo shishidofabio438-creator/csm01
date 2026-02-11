@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>测试对话框关闭</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+    }
+    .dialog-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      justify-center;
+    }
+    .dialog-overlay.open {
+      display: flex;
+    }
+    .dialog-content {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 500px;
+      width: 100%;
+    }
+    button {
+      padding: 8px 16px;
+      margin: 5px;
+      cursor: pointer;
+    }
+    #log {
+      margin-top: 20px;
+      padding: 10px;
+      background: #f0f0f0;
+      border-radius: 4px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .log-entry {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>测试对话框关闭逻辑</h1>
+  <button onclick="openDialog()">打开对话框</button>
+
+  <div id="dialog" class="dialog-overlay">
+    <div class="dialog-content">
+      <h2>配置业务模块</h2>
+      <p>模拟保存操作</p>
+      <div>
+        <button onclick="handleSave()">保存配置</button>
+        <button onclick="closeDialog()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="log">
+    <div class="log-entry"><strong>日志输出：</strong></div>
+  </div>
+
+  <script>
+    function log(message) {
+      const logEl = document.getElementById('log');
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logEl.appendChild(entry);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function openDialog() {
+      log('打开对话框');
+      document.getElementById('dialog').classList.add('open');
+    }
+
+    function closeDialog() {
+      log('关闭对话框 (onOpenChange(false))');
+      document.getElementById('dialog').classList.remove('open');
+    }
+
+    async function handleSave() {
+      log('=== handleSave started ===');
+      try {
+        log('开始保存操作...');
+
+        // 模拟API调用
+        await new Promise(resolve => setTimeout(resolve, 500));
+        log('API调用完成');
+
+        log('显示成功提示');
+
+        log('About to call onModulesUpdated (refreshProject)');
+        // 模拟刷新数据
+        refreshProject();
+        log('onModulesUpdated called');
+
+      } catch (error) {
+        log('Error: ' + error.message);
+      } finally {
+        log('In finally block, about to close dialog');
+        closeDialog();
+        log('onOpenChange(false) called');
+      }
+    }
+
+    async function refreshProject() {
+      log('[refreshProject] 开始刷新项目数据...');
+      // 模拟长时间操作
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      log('[refreshProject] 刷新完成');
+    }
+  </script>
+</body>
+</html>

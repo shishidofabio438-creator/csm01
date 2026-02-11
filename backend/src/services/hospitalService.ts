@@ -363,6 +363,7 @@ export class HospitalService {
           name: h.manager_name || '未分配',
         },
         healthLevel: h.health_level,
+        healthScore: h.health_score,
         operationStatus: calculatedStatus,
         acceptanceStatus: calculatedAcceptanceStatus,
         launchDate: formattedLaunchDate,

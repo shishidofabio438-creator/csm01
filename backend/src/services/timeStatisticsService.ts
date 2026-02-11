@@ -1,6 +1,7 @@
 import db from '../database/connection';
 import { TimeStatistics } from '../types';
 import { logger } from '../app';
+import { v4 as uuidv4 } from 'uuid';
 
 export class TimeStatisticsService {
   /**
@@ -8,31 +9,48 @@ export class TimeStatisticsService {
    */
   async getTimeStatistics(filters?: {
     hospital_id?: string;
+    hospital_ids?: string[];
     module_id?: string;
     year?: number;
     week_number?: number;
     limit?: number;
     offset?: number;
   }): Promise<{ data: TimeStatistics[]; total: number }> {
-    let query = db('time_statistics');
+    // 构建基础查询条件
+    let baseQuery = db('time_statistics');
 
     if (filters?.hospital_id) {
-      query = query.where('hospital_id', filters.hospital_id);
+      baseQuery = baseQuery.where('time_statistics.hospital_id', filters.hospital_id);
+    }
+    if (filters?.hospital_ids && filters.hospital_ids.length > 0) {
+      baseQuery = baseQuery.whereIn('time_statistics.hospital_id', filters.hospital_ids);
     }
     if (filters?.module_id) {
-      query = query.where('module_id', filters.module_id);
+      baseQuery = baseQuery.where('time_statistics.module_id', filters.module_id);
     }
     if (filters?.year) {
-      query = query.where('year', filters.year);
+      baseQuery = baseQuery.where('time_statistics.year', filters.year);
     }
     if (filters?.week_number) {
-      query = query.where('week_number', filters.week_number);
+      baseQuery = baseQuery.where('time_statistics.week_number', filters.week_number);
     }
 
-    const total = await query.clone().count('* as count').first();
-    const data = await query
-      .orderBy('year', 'desc')
-      .orderBy('week_number', 'desc')
+    // 计算总数（不需要 JOIN）
+    const total = await baseQuery.clone().count('* as count').first();
+
+    // 获取数据（需要 JOIN）
+    const data = await baseQuery.clone()
+      .leftJoin('hospitals', 'time_statistics.hospital_id', 'hospitals.id')
+      .leftJoin('modules', 'time_statistics.module_id', 'modules.id')
+      .leftJoin('users as manager', 'hospitals.manager_id', 'manager.id')
+      .select(
+        'time_statistics.*',
+        'hospitals.name as hospital_name',
+        'modules.name as module_name',
+        'manager.name as created_by_name'
+      )
+      .orderBy('time_statistics.year', 'desc')
+      .orderBy('time_statistics.week_number', 'desc')
       .limit(filters?.limit || 100)
       .offset(filters?.offset || 0);
 
@@ -71,14 +89,26 @@ export class TimeStatisticsService {
 
     let result;
     if (existing) {
-      [result] = await db('time_statistics')
+      const updateData = {
+        ...data,
+        updated_at: new Date(),
+      };
+      await db('time_statistics')
         .where('id', existing.id)
-        .update(data)
-        .returning('*');
+        .update(updateData);
+
+      result = await db('time_statistics')
+        .where('id', existing.id)
+        .first();
+
       logger.info(`Time statistics updated: ${data.hospital_id} week ${data.week_number}`);
     } else {
+      const newData = {
+        id: uuidv4(),
+        ...data,
+      };
       [result] = await db('time_statistics')
-        .insert(data)
+        .insert(newData)
         .returning('*');
       logger.info(`Time statistics created: ${data.hospital_id} week ${data.week_number}`);
     }

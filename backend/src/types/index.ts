@@ -123,6 +123,7 @@ export interface TimeStatistics {
   year: number;
   week_number: number;
   time_spent_hours: number;
+  is_post_acceptance: boolean;
   description?: string;
   created_at: Date;
   updated_at: Date;

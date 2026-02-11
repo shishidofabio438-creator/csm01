@@ -95,16 +95,6 @@ export class ModuleService {
       throw new Error('Module not found');
     }
 
-    // 检查该模块名称是否已配置字段（在 module_field_configs 表中）
-    const fieldConfigCount = await db('module_field_configs')
-      .where('module_name', module.name)
-      .count('* as count')
-      .first();
-
-    if (fieldConfigCount && Number(fieldConfigCount.count) > 0) {
-      throw new Error(`模块"${module.name}"已配置数据录入字段，不能删除`);
-    }
-
     // 检查该模块是否有已录入的数据（在 module_data 表中）
     const moduleDataCount = await db('module_data')
       .where('hospital_id', module.hospital_id)
@@ -113,14 +103,14 @@ export class ModuleService {
       .first();
 
     if (moduleDataCount && Number(moduleDataCount.count) > 0) {
-      throw new Error(`模块"${module.name}"已有录入数据，不能删除`);
+      throw new Error(`模块"${module.name}"已有录入数据，不能删除。请先删除相关数据。`);
     }
 
     const result = await db('modules').where('id', id).delete();
     if (result === 0) {
       throw new Error('Module not found');
     }
-    logger.info(`Module deleted: ${id}`);
+    logger.info(`Module deleted: ${module.name} (${id})`);
   }
 
   /**

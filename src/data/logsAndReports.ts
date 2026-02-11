@@ -21,7 +21,7 @@ export interface OperationLog {
 }
 
 // 周报审核状态类型
-export type WeeklyReportStatus = "draft" | "submitted" | "approved" | "rejected";
+export type WeeklyReportStatus = "draft" | "submitted";
 
 // 周报类型
 export interface WeeklyReport {
@@ -50,9 +50,7 @@ export interface WeeklyReport {
 // 周报状态配置
 export const weeklyReportStatusConfig: Record<WeeklyReportStatus, { label: string; bgClass: string; textClass: string; borderClass: string }> = {
   draft: { label: "草稿", bgClass: "bg-muted", textClass: "text-muted-foreground", borderClass: "border-border" },
-  submitted: { label: "待审核", bgClass: "bg-warning/10", textClass: "text-warning", borderClass: "border-warning/30" },
-  approved: { label: "已通过", bgClass: "bg-success/10", textClass: "text-success", borderClass: "border-success/30" },
-  rejected: { label: "已驳回", bgClass: "bg-destructive/10", textClass: "text-destructive", borderClass: "border-destructive/30" },
+  submitted: { label: "已提交", bgClass: "bg-success/10", textClass: "text-success", borderClass: "border-success/30" },
 };
 
 // ============================================================

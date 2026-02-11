@@ -54,6 +54,7 @@ export async function seed(knex: Knex): Promise<void> {
 
   // 创建测试用户
   const hashedPassword = await bcryptjs.hash('123456', 10);
+  const adminHashedPassword = await bcryptjs.hash('admin123', 10);
 
   const adminUserId = uuidv4();
   const managerUserId = uuidv4();
@@ -65,7 +66,7 @@ export async function seed(knex: Knex): Promise<void> {
       name: 'Admin User',
       username: 'admin',
       email: 'admin@example.com',
-      password_hash: hashedPassword,
+      password_hash: adminHashedPassword,
       region: 'Beijing',
       created_at: new Date(),
       updated_at: new Date(),

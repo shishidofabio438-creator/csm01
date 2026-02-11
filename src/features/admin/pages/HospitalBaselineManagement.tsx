@@ -54,6 +54,7 @@ import {
   Stethoscope,
   HeartPulse,
   TestTube,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, HospitalBaselineConfig } from "@/services/api";
@@ -64,6 +65,10 @@ const categoryIcons: Record<string, React.ReactNode> = {
   inpatient: <Stethoscope className="h-4 w-4" />,
   physical_exam: <HeartPulse className="h-4 w-4" />,
   laboratory: <TestTube className="h-4 w-4" />,
+  nursing: <Stethoscope className="h-4 w-4" />,
+  pharmacy: <TestTube className="h-4 w-4" />,
+  imaging: <Database className="h-4 w-4" />,
+  surgery: <Stethoscope className="h-4 w-4" />,
 };
 
 // 分类颜色映射
@@ -72,6 +77,10 @@ const categoryColors: Record<string, string> = {
   inpatient: "text-green-600",
   physical_exam: "text-purple-600",
   laboratory: "text-orange-600",
+  nursing: "text-pink-600",
+  pharmacy: "text-cyan-600",
+  imaging: "text-indigo-600",
+  surgery: "text-red-600",
 };
 
 // 数据类型选项
@@ -128,6 +137,10 @@ const categoryOptions = [
   { value: "inpatient", label: "住院类" },
   { value: "physical_exam", label: "体检类" },
   { value: "laboratory", label: "检验类" },
+  { value: "nursing", label: "护理类" },
+  { value: "pharmacy", label: "药房类" },
+  { value: "imaging", label: "影像类" },
+  { value: "surgery", label: "手术类" },
 ];
 
 /**
@@ -140,6 +153,10 @@ function generateFieldKey(category: string): string {
     inpatient: 'ip',
     physical_exam: 'pe',
     laboratory: 'lab',
+    nursing: 'nur',
+    pharmacy: 'pha',
+    imaging: 'img',
+    surgery: 'sur',
   };
   const prefix = prefixMap[category] || 'f';
   return `${prefix}_${timestamp}`;
@@ -271,6 +288,95 @@ export default function HospitalBaselineManagement() {
     }
   };
 
+  // 导出配置为Excel
+  const handleExport = () => {
+    try {
+      // 准备导出数据
+      const exportData: any[] = [];
+
+      // 遍历所有分类
+      categoryOptions.forEach(category => {
+        const fields = configs[category.value] || [];
+
+        // 添加分类标题行
+        exportData.push({
+          '分类': category.label,
+          '字段标识': '',
+          '显示名称': '',
+          '数据类型': '',
+          '单位': '',
+          '占位符': '',
+          '说明': '',
+          '必填': '',
+          '字段数量': fields.length
+        });
+
+        // 添加该分类下的所有字段
+        fields.forEach(field => {
+          exportData.push({
+            '分类': '',
+            '字段标识': field.fieldKey,
+            '显示名称': field.fieldLabel,
+            '数据类型': field.dataType === 'number' ? '数字' : field.dataType === 'text' ? '文本' : field.dataType === 'percentage' ? '百分比' : field.dataType,
+            '单位': field.unit || '',
+            '占位符': field.placeholder || '',
+            '说明': field.description || '',
+            '必填': field.isRequired ? '是' : '否',
+            '字段数量': ''
+          });
+        });
+
+        // 添加空行分隔
+        exportData.push({
+          '分类': '',
+          '字段标识': '',
+          '显示名称': '',
+          '数据类型': '',
+          '单位': '',
+          '占位符': '',
+          '说明': '',
+          '必填': '',
+          '字段数量': ''
+        });
+      });
+
+      // 转换为CSV格式
+      const headers = ['分类', '字段标识', '显示名称', '数据类型', '单位', '占位符', '说明', '必填', '字段数量'];
+      const csvContent = [
+        headers.join(','),
+        ...exportData.map(row =>
+          headers.map(header => {
+            const value = row[header] || '';
+            // 如果包含逗号、换行或引号，需要用引号包裹并转义
+            if (value.toString().includes(',') || value.toString().includes('\n') || value.toString().includes('"')) {
+              return `"${value.toString().replace(/"/g, '""')}"`;
+            }
+            return value;
+          }).join(',')
+        )
+      ].join('\n');
+
+      // 添加BOM以支持Excel正确显示中文
+      const BOM = '\uFEFF';
+      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+
+      // 创建下载链接
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `医院基线数据字段配置_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      toast.success("配置已导出");
+    } catch (error) {
+      console.error("Export failed:", error);
+      toast.error("导出失败");
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -289,13 +395,21 @@ export default function HospitalBaselineManagement() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-primary" />
-            <CardTitle>医院基线数据配置</CardTitle>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <Database className="h-5 w-5 text-primary" />
+                <CardTitle>医院基线数据配置</CardTitle>
+              </div>
+              <p className="text-sm text-muted-foreground mt-2">
+                配置医院级别的基线数据字段，作为各模块计算的分母或参考值。数据初始化只需填写一次，支持修改。
+              </p>
+            </div>
+            <Button onClick={handleExport} variant="outline" size="sm">
+              <Download className="h-4 w-4 mr-2" />
+              导出配置
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
-            配置医院级别的基线数据字段，作为各模块计算的分母或参考值。数据初始化只需填写一次，支持修改。
-          </p>
         </CardHeader>
         <CardContent>
           <Accordion type="multiple" defaultValue={categoryOptions.map(c => c.value)} className="space-y-2">

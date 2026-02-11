@@ -35,7 +35,7 @@ export function TimeEntryEditDialog({
 
   useEffect(() => {
     if (entry) {
-      setHours(entry.hours.toString());
+      setHours(entry.hours.toFixed(1));
       setDescription(entry.description || "");
       setDate(entry.date);
     }
@@ -117,7 +117,7 @@ export function TimeEntryEditDialog({
             <Input
               id="edit-hours"
               type="number"
-              min="0.5"
+              min="0"
               step="0.5"
               value={hours}
               onChange={(e) => setHours(e.target.value)}

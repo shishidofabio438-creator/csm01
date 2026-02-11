@@ -94,11 +94,12 @@ router.put('/:id', authenticateToken, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { content, status } = req.body;
+    const userId = (req as any).user?.id;
 
     const report = await weeklyReportService.updateWeeklyReport(id, {
       content,
       status,
-    });
+    }, userId);
 
     res.json({ data: report });
   } catch (error: any) {
@@ -106,37 +107,10 @@ router.put('/:id', authenticateToken, async (req: Request, res: Response) => {
     if (error.message === 'Weekly report not found') {
       return res.status(404).json({ error: 'Weekly report not found' });
     }
+    if (error.message.includes('只能编辑') || error.message.includes('不允许修改')) {
+      return res.status(403).json({ error: error.message });
+    }
     res.status(500).json({ error: error.message || 'Failed to update weekly report' });
-  }
-});
-
-/**
- * 审核周报
- * PUT /api/v1/weekly-reports/:id/review
- */
-router.put('/:id/review', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { status, review_comment } = req.body;
-    const reviewerId = (req as any).user?.id;
-
-    if (!status || !['approved', 'rejected'].includes(status)) {
-      return res.status(400).json({ error: '请选择审核结果（approved 或 rejected）' });
-    }
-
-    const report = await weeklyReportService.reviewWeeklyReport(id, {
-      reviewer_id: reviewerId,
-      status,
-      review_comment,
-    });
-
-    res.json({ data: report });
-  } catch (error: any) {
-    console.error('Failed to review weekly report:', error);
-    if (error.message === 'Weekly report not found') {
-      return res.status(404).json({ error: 'Weekly report not found' });
-    }
-    res.status(500).json({ error: error.message || 'Failed to review weekly report' });
   }
 });
 
@@ -147,12 +121,17 @@ router.put('/:id/review', authenticateToken, async (req: Request, res: Response)
 router.delete('/:id', authenticateToken, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    await weeklyReportService.deleteWeeklyReport(id);
+    const userId = (req as any).user?.id;
+
+    await weeklyReportService.deleteWeeklyReport(id, userId);
     res.json({ message: 'Weekly report deleted successfully' });
   } catch (error: any) {
     console.error('Failed to delete weekly report:', error);
     if (error.message === 'Weekly report not found') {
       return res.status(404).json({ error: 'Weekly report not found' });
+    }
+    if (error.message.includes('只能删除') || error.message.includes('不允许删除')) {
+      return res.status(403).json({ error: error.message });
     }
     res.status(500).json({ error: error.message || 'Failed to delete weekly report' });
   }

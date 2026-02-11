@@ -360,9 +360,9 @@ export default function FAQList() {
                   <SelectValue placeholder="选择医院" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部医院</SelectItem>
-                  {uniqueHospitals.map(h => (
-                    <SelectItem key={h} value={h}>{h}</SelectItem>
+                  <SelectItem key="all-hospitals" value="all">全部医院</SelectItem>
+                  {uniqueHospitals.map((h, index) => (
+                    <SelectItem key={`hospital-${index}-${h}`} value={h}>{h}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -371,9 +371,9 @@ export default function FAQList() {
                   <SelectValue placeholder="选择模块" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部模块</SelectItem>
-                  {uniqueModules.map(m => (
-                    <SelectItem key={m} value={m}>{m}</SelectItem>
+                  <SelectItem key="all-modules" value="all">全部模块</SelectItem>
+                  {uniqueModules.map((m, index) => (
+                    <SelectItem key={`module-${index}-${m}`} value={m}>{m}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -382,11 +382,11 @@ export default function FAQList() {
                   <SelectValue placeholder="状态" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部状态</SelectItem>
-                  <SelectItem value="open">待处理</SelectItem>
-                  <SelectItem value="in_progress">处理中</SelectItem>
-                  <SelectItem value="resolved">已解决</SelectItem>
-                  <SelectItem value="converted_to_faq">已转FAQ</SelectItem>
+                  <SelectItem key="all-status" value="all">全部状态</SelectItem>
+                  <SelectItem key="open" value="open">待处理</SelectItem>
+                  <SelectItem key="in_progress" value="in_progress">处理中</SelectItem>
+                  <SelectItem key="resolved" value="resolved">已解决</SelectItem>
+                  <SelectItem key="converted_to_faq" value="converted_to_faq">已转FAQ</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -512,9 +512,9 @@ export default function FAQList() {
                     <SelectValue placeholder="模块" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">全部模块</SelectItem>
-                    {moduleNames.map(mod => (
-                      <SelectItem key={mod} value={mod}>{mod}</SelectItem>
+                    <SelectItem key="all-modules-faq" value="all">全部模块</SelectItem>
+                    {moduleNames.map((mod, index) => (
+                      <SelectItem key={`faq-module-${index}-${mod}`} value={mod}>{mod}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -523,9 +523,9 @@ export default function FAQList() {
                     <SelectValue placeholder="分类" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">全部分类</SelectItem>
-                    {categories.map(cat => (
-                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    <SelectItem key="all-categories" value="all">全部分类</SelectItem>
+                    {categories.map((cat, index) => (
+                      <SelectItem key={`category-${index}-${cat}`} value={cat}>{cat}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -534,9 +534,9 @@ export default function FAQList() {
                     <SelectValue placeholder="状态" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    {statuses.map(status => (
-                      <SelectItem key={status} value={status}>{status}</SelectItem>
+                    <SelectItem key="all-statuses" value="all">全部状态</SelectItem>
+                    {statuses.map((status, index) => (
+                      <SelectItem key={`status-${index}-${status}`} value={status}>{status}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -736,10 +736,10 @@ export default function FAQList() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="fatal">致命</SelectItem>
-                      <SelectItem value="high">高</SelectItem>
-                      <SelectItem value="medium">中</SelectItem>
-                      <SelectItem value="low">低</SelectItem>
+                      <SelectItem key="fatal" value="fatal">致命</SelectItem>
+                      <SelectItem key="high" value="high">高</SelectItem>
+                      <SelectItem key="medium" value="medium">中</SelectItem>
+                      <SelectItem key="low" value="low">低</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -753,10 +753,10 @@ export default function FAQList() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="open">待处理</SelectItem>
-                      <SelectItem value="in_progress">处理中</SelectItem>
-                      <SelectItem value="resolved">已解决</SelectItem>
-                      <SelectItem value="closed">已关闭</SelectItem>
+                      <SelectItem key="open-edit" value="open">待处理</SelectItem>
+                      <SelectItem key="in_progress-edit" value="in_progress">处理中</SelectItem>
+                      <SelectItem key="resolved-edit" value="resolved">已解决</SelectItem>
+                      <SelectItem key="closed-edit" value="closed">已关闭</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -807,8 +807,8 @@ export default function FAQList() {
                     <SelectValue placeholder="选择模块" />
                   </SelectTrigger>
                   <SelectContent>
-                    {moduleNames.map(mod => (
-                      <SelectItem key={mod} value={mod}>{mod}</SelectItem>
+                    {moduleNames.map((mod, index) => (
+                      <SelectItem key={`convert-module-${index}-${mod}`} value={mod}>{mod}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -820,8 +820,8 @@ export default function FAQList() {
                     <SelectValue placeholder="选择分类" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map(cat => (
-                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    {categories.map((cat, index) => (
+                      <SelectItem key={`convert-category-${index}-${cat}`} value={cat}>{cat}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

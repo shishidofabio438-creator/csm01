@@ -148,6 +148,9 @@ export function ProjectTable({ projects }: ProjectTableProps) {
                     <div className="flex items-center gap-2">
                       <span className={cn("health-dot", health.class)} />
                       <span className="text-sm">{health.label}</span>
+                      {project.healthScore !== undefined && project.healthScore !== null && (
+                        <span className="text-xs text-muted-foreground">({project.healthScore}分)</span>
+                      )}
                     </div>
                   </td>
 

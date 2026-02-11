@@ -11,6 +11,7 @@ import {
   LogOut,
   Lock,
   Package,
+  FileText,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useState, useMemo, useEffect } from "react";
@@ -24,8 +25,7 @@ const menuItems = [
   { title: "管理驾驶舱", url: "/", icon: LayoutDashboard },
   { title: "运营数据看板", url: "/operation-dashboard", icon: Activity },
   { title: "医院运营管理", url: "/projects", icon: Building2 },
-  { title: "医院数据录入", url: "/data-entry", icon: ClipboardEdit },
-  { title: "模块数据中心", url: "/product-modules", icon: Package },
+  { title: "周报管理", url: "/weekly-reports", icon: FileText },
   { title: "工时管理", url: "/time-statistics", icon: Clock },
   { title: "FAQ知识库", url: "/faq", icon: BookOpen },
   { title: "数据维护", url: "/data-maintenance", icon: Database },
@@ -49,16 +49,13 @@ export function Sidebar() {
     const loadPermissions = async () => {
       try {
         const permissions = await apiClient.getAllRolePermissions();
+        console.log('[Sidebar] 从数据库加载的权限:', permissions);
         setRolePermissions(permissions);
         setPermissionsLoaded(true);
       } catch (error) {
-        // 如果API失败，使用默认权限
-        setRolePermissions({
-          admin: ["/", "/operation-dashboard", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq", "/data-maintenance"],
-          manager: ["/", "/operation-dashboard", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq"],
-          csm: ["/", "/projects", "/product-modules", "/data-entry", "/time-statistics", "/faq"],
-          faq_reviewer: ["/faq"],
-        });
+        console.error('[Sidebar] 加载权限失败:', error);
+        // 如果API失败，设置为空对象，不使用默认权限
+        setRolePermissions({});
         setPermissionsLoaded(true);
       }
     };

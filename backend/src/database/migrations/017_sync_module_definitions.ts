@@ -15,6 +15,19 @@ import { v4 as uuidv4 } from 'uuid';
  * 8. AI总检
  */
 export async function up(knex: Knex): Promise<void> {
+  // 先检查并创建 module_definitions 表
+  const hasTable = await knex.schema.hasTable('module_definitions');
+  if (!hasTable) {
+    await knex.schema.createTable('module_definitions', (table) => {
+      table.uuid('id').primary();
+      table.string('name', 255).unique().notNullable();
+      table.text('description');
+      table.integer('sort_order').defaultTo(0);
+      table.timestamps(true, true);
+    });
+    console.log('Created module_definitions table');
+  }
+
   // 标准模块定义（与 module_field_configs 保持一致）
   const standardModules = [
     { name: '预问诊', description: '患者预问诊系统，支持科室入口点击、问询、完成预问诊等数据录入', sort_order: 1 },

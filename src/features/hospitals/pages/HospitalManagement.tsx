@@ -38,7 +38,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, Trash2, MapPin, AlertCircle, Search, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, MapPin, AlertCircle, Search, Loader2, Layers } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services/api";
@@ -60,6 +61,20 @@ interface User {
   username: string;
   roles: string[];
   region?: string;
+}
+
+// 模块定义类型
+interface ModuleDefinition {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+// 医院模块类型
+interface HospitalModule {
+  id: string;
+  name: string;
+  status: string;
 }
 
 interface HospitalManagementProps {
@@ -95,6 +110,12 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
   const [editingHospital, setEditingHospital] = useState<HospitalDisplay | null>(null);
   const [deletingHospital, setDeletingHospital] = useState<HospitalDisplay | null>(null);
   const [duplicateError, setDuplicateError] = useState("");
+
+  // 模块配置相关状态
+  const [moduleDefinitions, setModuleDefinitions] = useState<ModuleDefinition[]>([]);
+  const [currentModules, setCurrentModules] = useState<HospitalModule[]>([]);
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [modulesLoading, setModulesLoading] = useState(false);
 
   // 运营状态（从API加载）
   const [allStatuses, setAllStatuses] = useState<OperationStatusOption[]>([]);
@@ -381,7 +402,7 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
   };
 
   // 打开编辑医院弹窗
-  const openEditHospital = (hospital: HospitalDisplay) => {
+  const openEditHospital = async (hospital: HospitalDisplay) => {
     setEditingHospital(hospital);
     setHospitalForm({
       name: hospital.name,
@@ -392,9 +413,47 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
       manager: hospital.manager?.name || "",
     });
     setEditHospitalDialog(true);
+
+    // 加载模块定义和医院当前模块
+    setModulesLoading(true);
+    try {
+      // 并行加载模块定义和医院模块
+      const [definitions, hospitalModulesResponse] = await Promise.all([
+        apiClient.getModuleDefinitions(),
+        apiClient.getModulesByHospital(hospital.id),
+      ]);
+      setModuleDefinitions(definitions || []);
+      const modules = hospitalModulesResponse?.data || hospitalModulesResponse || [];
+      setCurrentModules(modules);
+      setSelectedModules(modules.map((m: HospitalModule) => m.name));
+    } catch (error) {
+      console.error('[HospitalManagement] Failed to load modules:', error);
+      setModuleDefinitions([]);
+      setCurrentModules([]);
+      setSelectedModules([]);
+    } finally {
+      setModulesLoading(false);
+    }
   };
 
-  // 保存编辑医院
+  // 切换模块选择
+  const handleToggleModule = (moduleName: string) => {
+    setSelectedModules(prev => {
+      if (prev.includes(moduleName)) {
+        return prev.filter(m => m !== moduleName);
+      } else {
+        return [...prev, moduleName];
+      }
+    });
+  };
+
+  // 获取模块当前状态
+  const getModuleStatus = (moduleName: string) => {
+    const module = currentModules.find(m => m.name === moduleName);
+    return module?.status;
+  };
+
+  // 保存编辑医院（包含模块配置）
   const handleSaveHospital = async () => {
     if (!editingHospital) return;
     if (!validateHospitalForm()) return;
@@ -414,31 +473,68 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
     };
 
     try {
+      // 更新医院基本信息
       await apiClient.updateHospital(editingHospital.id, hospitalData);
 
-      setHospitals(prev => prev.map(h =>
-        h.id === editingHospital.id
-          ? {
-              ...h,
-              name: hospitalForm.name,
-              locationType: hospitalForm.locationType,
-              country: hospitalForm.locationType === "overseas" ? hospitalForm.country : undefined,
-              province: hospitalForm.locationType === "overseas" ? hospitalForm.country : hospitalForm.province,
-              region: hospitalForm.region,
-              manager: { id: selectedManager?.id || null, name: hospitalForm.manager || '未分配' },
-            }
-          : h
-      ));
+      // 更新模块配置
+      const currentModuleNames = currentModules.map(m => m.name);
+      const modulesToAdd = selectedModules.filter(name => !currentModuleNames.includes(name));
+      const modulesToRemove = currentModules.filter(m => !selectedModules.includes(m.name));
+
+      // 添加新模块
+      for (const moduleName of modulesToAdd) {
+        await apiClient.createModule({
+          hospital_id: editingHospital.id,
+          name: moduleName,
+          status: "期初排查",
+          start_date: new Date().toISOString(),
+        });
+      }
+
+      // 删除移除的模块
+      for (const module of modulesToRemove) {
+        try {
+          await apiClient.deleteModule(module.id);
+        } catch (deleteError: any) {
+          console.error('Failed to delete module:', module.name, deleteError);
+        }
+      }
+
+      // 重新加载医院列表以获取最新的聚合状态
+      const response = await apiClient.getHospitalsWithModules();
+      if (response.data && Array.isArray(response.data)) {
+        const apiHospitals: HospitalDisplay[] = response.data.map((h: any, index: number) => ({
+          id: h.id,
+          code: `RD-${String(index + 1).padStart(3, '0')}`,
+          name: h.name,
+          locationType: isOverseasHospital(h.province) ? 'overseas' : 'domestic',
+          country: isOverseasHospital(h.province) ? h.province : undefined,
+          province: h.province,
+          region: h.region,
+          manager: h.manager,
+          operationStatus: h.aggregatedStatus || h.operationStatus || '未运营',
+          launchDate: h.launchDate,
+          createdAt: h.createdAt || new Date().toISOString().split('T')[0],
+        }));
+        setHospitals(apiHospitals);
+      }
 
       const savedName = hospitalForm.name;
+      const moduleChanges = modulesToAdd.length + modulesToRemove.length;
       setEditHospitalDialog(false);
       setEditingHospital(null);
       setHospitalForm({ name: "", locationType: "domestic", country: "", province: "", region: "", manager: "" });
       setHospitalFormErrors({ name: "", province: "", country: "", region: "", manager: "" });
       setDuplicateError("");
+      setSelectedModules([]);
+      setCurrentModules([]);
 
       setTimeout(() => {
-        toast.success(`医院 "${savedName}" 已更新`);
+        if (moduleChanges > 0) {
+          toast.success(`医院 "${savedName}" 及模块配置已更新`);
+        } else {
+          toast.success(`医院 "${savedName}" 已更新`);
+        }
       }, 100);
     } catch (error: any) {
       console.error('[HospitalManagement] Failed to update hospital:', error);
@@ -719,7 +815,7 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
                 新增医院
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>新增医院</DialogTitle>
                 <DialogDescription>添加医院信息，编号将自动生成</DialogDescription>
@@ -824,14 +920,77 @@ export default function HospitalManagement({ isAdmin, users }: HospitalManagemen
           setHospitalForm({ name: "", locationType: "domestic", country: "", province: "", region: "", manager: "" });
           setHospitalFormErrors({ name: "", province: "", country: "", region: "", manager: "" });
           setDuplicateError("");
+          setSelectedModules([]);
+          setCurrentModules([]);
         }
       }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>编辑医院</DialogTitle>
-            <DialogDescription>修改医院信息</DialogDescription>
+            <DialogDescription>修改医院信息和模块配置</DialogDescription>
           </DialogHeader>
           {renderHospitalFormFields()}
+
+          {/* 模块配置部分 */}
+          <div className="border-t pt-4 mt-2">
+            <Label className="flex items-center gap-2 mb-3">
+              <Layers className="h-4 w-4 text-primary" />
+              业务模块配置
+            </Label>
+            {modulesLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="ml-2 text-sm text-muted-foreground">加载模块...</span>
+              </div>
+            ) : moduleDefinitions.length === 0 ? (
+              <div className="text-center py-4 text-muted-foreground text-sm">
+                <p>暂无可用模块</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[200px] overflow-y-auto">
+                {moduleDefinitions.map((module) => {
+                  const isSelected = selectedModules.includes(module.name);
+                  const currentStatus = getModuleStatus(module.name);
+
+                  return (
+                    <div
+                      key={module.id}
+                      className={cn(
+                        "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50"
+                      )}
+                      onClick={() => handleToggleModule(module.name)}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => handleToggleModule(module.name)}
+                        />
+                        <div>
+                          <p className="font-medium text-sm">{module.name}</p>
+                          {module.description && (
+                            <p className="text-xs text-muted-foreground">{module.description}</p>
+                          )}
+                        </div>
+                      </div>
+                      {currentStatus && (
+                        <Badge variant="outline" className="text-xs">
+                          {currentStatus}
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+              <span>已选择 {selectedModules.length} 个模块</span>
+              <span>当前已配置 {currentModules.length} 个模块</span>
+            </div>
+          </div>
+
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditHospitalDialog(false)}>取消</Button>
             <Button onClick={handleSaveHospital} disabled={!!duplicateError}>保存修改</Button>

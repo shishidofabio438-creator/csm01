@@ -146,6 +146,7 @@ export class HospitalBaselineService {
 
   /**
    * 删除基线字段配置
+   * 同时清理所有医院基线数据中对应的字段值
    */
   async deleteFieldConfig(id: string): Promise<void> {
     const existing = await db('hospital_baseline_configs').where('id', id).first();
@@ -157,7 +158,34 @@ export class HospitalBaselineService {
       throw new Error('系统预置字段不可删除');
     }
 
+    const fieldKey = existing.field_key;
+
+    // 删除字段配置
     await db('hospital_baseline_configs').where('id', id).delete();
+
+    // 清理所有医院基线数据中对应的字段值
+    const allBaselineData = await db('hospital_baseline_data').select('*');
+
+    for (const record of allBaselineData) {
+      const data = typeof record.data === 'string' ? JSON.parse(record.data) : record.data;
+
+      // 如果数据中包含该字段，则删除
+      if (fieldKey in data) {
+        delete data[fieldKey];
+
+        // 更新数据库
+        await db('hospital_baseline_data')
+          .where('id', record.id)
+          .update({
+            data: JSON.stringify(data),
+            updated_at: new Date(),
+          });
+
+        logger.info(`Removed field '${fieldKey}' from hospital baseline data: ${record.hospital_id}`);
+      }
+    }
+
+    logger.info(`Deleted field config: ${existing.field_label} (${fieldKey})`);
   }
 
   /**

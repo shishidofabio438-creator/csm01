@@ -195,18 +195,21 @@ export function ChartFilters({ filters, onChange }: ChartFiltersProps) {
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">选择医院 (可多选)</p>
         <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-          {hospitals.slice(0, 12).map((hospital) => (
-            <Badge
-              key={hospital.id}
-              variant={filters.selectedHospitals.includes(hospital.id) ? "default" : "outline"}
-              className="cursor-pointer text-xs"
-              onClick={() => handleHospitalToggle(hospital.id)}
-            >
-              {hospital.hospitalName.length > 6
-                ? hospital.hospitalName.substring(0, 6) + "..."
-                : hospital.hospitalName}
-            </Badge>
-          ))}
+          {hospitals.slice(0, 12).map((hospital) => {
+            const hospitalName = hospital.hospitalName || hospital.name || "未命名医院";
+            return (
+              <Badge
+                key={hospital.id}
+                variant={filters.selectedHospitals.includes(hospital.id) ? "default" : "outline"}
+                className="cursor-pointer text-xs"
+                onClick={() => handleHospitalToggle(hospital.id)}
+              >
+                {hospitalName.length > 6
+                  ? hospitalName.substring(0, 6) + "..."
+                  : hospitalName}
+              </Badge>
+            );
+          })}
         </div>
       </div>
 

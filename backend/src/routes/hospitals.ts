@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authenticateToken, authorize } from '../middleware/auth';
 import { hospitalAccessMiddleware } from '../middleware/permissions';
 import { hospitalService } from '../services/hospitalService';
+import { healthScoreService } from '../services/healthScoreService';
 import { AuthenticatedRequest, Hospital } from '../types';
 import { logger } from '../app';
 import { validatePaginationParams, validateSearchString } from '../utils/validation';
@@ -197,6 +198,37 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res: Res
       return res.status(400).json({ error: 'Validation failed', details: error.errors });
     }
     res.status(400).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /api/hospitals/:id/health-score
+ * 获取医院健康度详情
+ */
+router.get('/:id/health-score', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const healthData = await healthScoreService.calculateHospitalHealth(req.params.id);
+    res.json({ data: healthData });
+  } catch (error: any) {
+    logger.error('Get hospital health score error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * POST /api/hospitals/health/update-all
+ * 批量更新所有医院的健康度
+ */
+router.post('/health/update-all', authenticateToken, authorize(['admin']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await healthScoreService.updateAllHospitalsHealth();
+    res.json({
+      message: 'Health scores updated successfully',
+      data: result
+    });
+  } catch (error: any) {
+    logger.error('Update all hospitals health error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 

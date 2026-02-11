@@ -50,6 +50,7 @@ export default function ProjectList() {
         region: h.region,
         manager: h.manager,
         healthLevel: h.healthLevel,
+        healthScore: h.healthScore,
         operationStatus: h.operationStatus,
         launchDate: h.launchDate,
         modules: (h.modules || []).map((m: any) => ({

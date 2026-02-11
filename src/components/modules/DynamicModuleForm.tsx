@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Loader2, Save, RefreshCw } from 'lucide-react';
+import { Loader2, Save, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { apiClient, ModuleFieldConfig, ModuleFieldData } from '@/services/api';
@@ -65,10 +65,28 @@ export function DynamicModuleForm({
 
           // 加载周数据
           const result = await apiClient.getModuleFieldWeeklyData(hospitalId, moduleName, { year, weekNumber });
-          if (result.data && result.data.length > 0) {
-            setFormData(result.data[0].data || {});
+          const savedData = result.data && result.data.length > 0 ? result.data[0].data || {} : {};
+
+          // 尝试从 localStorage 恢复草稿
+          const draftKey = `module_draft_${hospitalId}_${moduleName}_${year}_${weekNumber}`;
+          const draftData = localStorage.getItem(draftKey);
+          if (draftData) {
+            try {
+              const draft = JSON.parse(draftData);
+              const hasDraft = Object.keys(draft).length > 0;
+              if (hasDraft) {
+                // 合并草稿数据（草稿优先）
+                setFormData({ ...savedData, ...draft });
+                toast.info("已恢复未保存的草稿数据", { duration: 3000 });
+              } else {
+                setFormData(savedData);
+              }
+            } catch (e) {
+              console.error('Failed to parse draft:', e);
+              setFormData(savedData);
+            }
           } else {
-            setFormData({});
+            setFormData(savedData);
           }
         }
       } catch (error) {
@@ -129,6 +147,30 @@ export function DynamicModuleForm({
     return result;
   }, [formData, fieldConfigs, baselineData, calculateField]);
 
+  // 自动保存草稿到 localStorage
+  useEffect(() => {
+    if (!hospitalId || !moduleName || !year || !weekNumber) return;
+
+    // 防抖：延迟保存，避免频繁写入
+    const timer = setTimeout(() => {
+      const draftKey = `module_draft_${hospitalId}_${moduleName}_${year}_${weekNumber}`;
+      // 只保存有值的字段
+      const draftData: Record<string, any> = {};
+      Object.entries(formData).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          draftData[key] = value;
+        }
+      });
+
+      if (Object.keys(draftData).length > 0) {
+        localStorage.setItem(draftKey, JSON.stringify(draftData));
+        console.log('Draft auto-saved:', Object.keys(draftData).length, 'fields');
+      }
+    }, 1000); // 1秒防抖
+
+    return () => clearTimeout(timer);
+  }, [formData, hospitalId, moduleName, year, weekNumber]);
+
   // 处理输入变化
   const handleInputChange = (fieldKey: string, value: string) => {
     const config = fieldConfigs.find(c => c.fieldKey === fieldKey);
@@ -158,14 +200,40 @@ export function DynamicModuleForm({
         weekNumber,
         ...calculatedData,
       });
-      toast.success('周数据保存成功');
 
+      // 保存成功后清除草稿
+      const draftKey = `module_draft_${hospitalId}_${moduleName}_${year}_${weekNumber}`;
+      localStorage.removeItem(draftKey);
+
+      toast.success('周数据保存成功');
       onSaved?.(savedData);
     } catch (error: any) {
       console.error('Failed to save data:', error);
       toast.error(error.response?.data?.error || '保存失败');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // 清除草稿
+  const handleClearDraft = async () => {
+    if (!year || !weekNumber) return;
+
+    const draftKey = `module_draft_${hospitalId}_${moduleName}_${year}_${weekNumber}`;
+    localStorage.removeItem(draftKey);
+
+    // 重新加载服务器数据（不刷新页面）
+    try {
+      setLoading(true);
+      const result = await apiClient.getModuleFieldWeeklyData(hospitalId, moduleName, { year, weekNumber });
+      const savedData = result.data && result.data.length > 0 ? result.data[0].data || {} : {};
+      setFormData(savedData);
+      toast.success("草稿已清除，已恢复为服务器保存的数据");
+    } catch (error) {
+      console.error('Failed to reload data:', error);
+      toast.error('重新加载数据失败');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -206,6 +274,8 @@ export function DynamicModuleForm({
             <Input
               id={config.fieldKey}
               type={config.dataType === 'number' || config.dataType === 'percentage' ? 'number' : 'text'}
+              min={config.dataType === 'number' || config.dataType === 'percentage' ? '0' : undefined}
+              step={config.dataType === 'percentage' ? '0.01' : '1'}
               value={formData[config.fieldKey] ?? ''}
               onChange={(e) => handleInputChange(config.fieldKey, e.target.value)}
               placeholder={config.placeholder || `请输入${config.fieldLabel}`}
@@ -246,20 +316,29 @@ export function DynamicModuleForm({
       )}
 
       {/* 保存按钮 */}
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saving}>
-          {saving ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              保存中...
-            </>
-          ) : (
-            <>
-              <Save className="mr-2 h-4 w-4" />
-              保存
-            </>
-          )}
-        </Button>
+      <div className="flex items-center justify-between border-t pt-4">
+        <div className="text-xs text-muted-foreground">
+          💾 数据会自动保存为草稿，切换页面不会丢失
+        </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={handleClearDraft} disabled={saving}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            清除草稿
+          </Button>
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                保存中...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                保存
+              </>
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );

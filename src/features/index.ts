@@ -16,9 +16,6 @@ export * from './projects';
 // Knowledge 模块 - 知识库（FAQ）
 export * from './knowledge';
 
-// DataEntry 模块 - 数据录入
-export * from './dataEntry';
-
 // Hospitals 模块 - 医院管理
 export * from './hospitals';
 

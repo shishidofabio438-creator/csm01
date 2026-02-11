@@ -3,6 +3,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Building2, Users, Layers, Activity, Settings, MapPin, Database } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useSecondaryPermissions } from "@/hooks/useSecondaryPermissions";
 import { apiClient } from "@/services/api";
 import { toast } from "sonner";
 import {
@@ -25,6 +26,15 @@ export default function DataMaintenance() {
   // 获取当前用户权限
   const { user } = useAuth();
   const isAdmin = user?.roles?.some((r: any) => r.name === 'admin');
+
+  // 使用二级权限Hook
+  const { hasPermission, getDefaultPage } = useSecondaryPermissions('data-maintenance');
+
+  // 定义所有标签页
+  const allTabs = ['hospitals', 'modules', 'fields', 'status', 'users', 'roles', 'regions'];
+
+  // 获取默认标签页
+  const defaultTab = getDefaultPage(allTabs) || 'hospitals';
 
   // 共享状态
   const [allRoles, setAllRoles] = useState<RoleDefinition[]>([]);
@@ -104,91 +114,119 @@ export default function DataMaintenance() {
           <p className="text-muted-foreground text-sm mt-1">维护医院、模块、运营状态和人员信息</p>
         </div>
 
-        <Tabs defaultValue="hospitals" className="space-y-4">
+        <Tabs defaultValue={defaultTab} className="space-y-4">
           <TabsList className="h-auto p-1 grid grid-cols-4 lg:grid-cols-7 gap-1 w-full">
-            <TabsTrigger value="hospitals" className="gap-1.5 text-sm px-3 py-2">
-              <Building2 className="h-4 w-4" />
-              <span className="hidden sm:inline">医院管理</span>
-              <span className="sm:hidden">医院</span>
-            </TabsTrigger>
-            <TabsTrigger value="modules" className="gap-1.5 text-sm px-3 py-2">
-              <Layers className="h-4 w-4" />
-              <span className="hidden sm:inline">模块管理</span>
-              <span className="sm:hidden">模块</span>
-            </TabsTrigger>
-            <TabsTrigger value="fields" className="gap-1.5 text-sm px-3 py-2">
-              <Database className="h-4 w-4" />
-              <span className="hidden sm:inline">字段配置</span>
-              <span className="sm:hidden">字段</span>
-            </TabsTrigger>
-            <TabsTrigger value="status" className="gap-1.5 text-sm px-3 py-2">
-              <Activity className="h-4 w-4" />
-              <span className="hidden sm:inline">运营状态</span>
-              <span className="sm:hidden">状态</span>
-            </TabsTrigger>
-            <TabsTrigger value="users" className="gap-1.5 text-sm px-3 py-2">
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">人员权限</span>
-              <span className="sm:hidden">人员</span>
-            </TabsTrigger>
-            <TabsTrigger value="roles" className="gap-1.5 text-sm px-3 py-2">
-              <Settings className="h-4 w-4" />
-              <span className="hidden sm:inline">角色设置</span>
-              <span className="sm:hidden">角色</span>
-            </TabsTrigger>
-            <TabsTrigger value="regions" className="gap-1.5 text-sm px-3 py-2">
-              <MapPin className="h-4 w-4" />
-              <span className="hidden sm:inline">区域省份</span>
-              <span className="sm:hidden">区域</span>
-            </TabsTrigger>
+            {hasPermission('hospitals') && (
+              <TabsTrigger value="hospitals" className="gap-1.5 text-sm px-3 py-2">
+                <Building2 className="h-4 w-4" />
+                <span className="hidden sm:inline">医院管理</span>
+                <span className="sm:hidden">医院</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('modules') && (
+              <TabsTrigger value="modules" className="gap-1.5 text-sm px-3 py-2">
+                <Layers className="h-4 w-4" />
+                <span className="hidden sm:inline">模块管理</span>
+                <span className="sm:hidden">模块</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('fields') && (
+              <TabsTrigger value="fields" className="gap-1.5 text-sm px-3 py-2">
+                <Database className="h-4 w-4" />
+                <span className="hidden sm:inline">字段配置</span>
+                <span className="sm:hidden">字段</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('status') && (
+              <TabsTrigger value="status" className="gap-1.5 text-sm px-3 py-2">
+                <Activity className="h-4 w-4" />
+                <span className="hidden sm:inline">运营状态</span>
+                <span className="sm:hidden">状态</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('users') && (
+              <TabsTrigger value="users" className="gap-1.5 text-sm px-3 py-2">
+                <Users className="h-4 w-4" />
+                <span className="hidden sm:inline">人员权限</span>
+                <span className="sm:hidden">人员</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('roles') && (
+              <TabsTrigger value="roles" className="gap-1.5 text-sm px-3 py-2">
+                <Settings className="h-4 w-4" />
+                <span className="hidden sm:inline">角色设置</span>
+                <span className="sm:hidden">角色</span>
+              </TabsTrigger>
+            )}
+            {hasPermission('regions') && (
+              <TabsTrigger value="regions" className="gap-1.5 text-sm px-3 py-2">
+                <MapPin className="h-4 w-4" />
+                <span className="hidden sm:inline">区域省份</span>
+                <span className="sm:hidden">区域</span>
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {/* 医院管理 */}
-          <TabsContent value="hospitals">
-            <HospitalManagement
-              isAdmin={isAdmin || false}
-              users={users}
-            />
-          </TabsContent>
+          {hasPermission('hospitals') && (
+            <TabsContent value="hospitals">
+              <HospitalManagement
+                isAdmin={isAdmin || false}
+                users={users}
+              />
+            </TabsContent>
+          )}
 
           {/* 模块管理 */}
-          <TabsContent value="modules">
-            <ModuleManagement />
-          </TabsContent>
+          {hasPermission('modules') && (
+            <TabsContent value="modules">
+              <ModuleManagement />
+            </TabsContent>
+          )}
 
           {/* 模块字段配置 */}
-          <TabsContent value="fields">
-            <ModuleFieldManagement />
-          </TabsContent>
+          {hasPermission('fields') && (
+            <TabsContent value="fields">
+              <ModuleFieldManagement />
+            </TabsContent>
+          )}
 
           {/* 运营状态维护 */}
-          <TabsContent value="status">
-            <OperationStatus />
-          </TabsContent>
+          {hasPermission('status') && (
+            <TabsContent value="status">
+              <OperationStatus />
+            </TabsContent>
+          )}
 
           {/* 人员权限维护 */}
-          <TabsContent value="users">
-            <UserManagement
-              allRoles={allRoles}
-              dbRoles={dbRoles}
-              onUsersChange={refreshUsers}
-            />
-          </TabsContent>
+          {hasPermission('users') && (
+            <TabsContent value="users">
+              <UserManagement
+                allRoles={allRoles}
+                dbRoles={dbRoles}
+                onUsersChange={refreshUsers}
+              />
+            </TabsContent>
+          )}
 
           {/* 角色设置 */}
-          <TabsContent value="roles">
-            <RoleSettings
-              allRoles={allRoles}
-              setAllRoles={setAllRoles}
-              dbRoles={dbRoles}
-              setDbRoles={setDbRoles}
-            />
-          </TabsContent>
+          {hasPermission('roles') && (
+            <TabsContent value="roles">
+              <RoleSettings
+                allRoles={allRoles}
+                setAllRoles={setAllRoles}
+                dbRoles={dbRoles}
+                setDbRoles={setDbRoles}
+              />
+            </TabsContent>
+          )}
 
           {/* 区域省份管理 */}
-          <TabsContent value="regions">
-            <RegionProvinceManagement />
-          </TabsContent>
+          {hasPermission('regions') && (
+            <TabsContent value="regions">
+              <RegionProvinceManagement />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </DashboardLayout>

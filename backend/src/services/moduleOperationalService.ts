@@ -305,6 +305,76 @@ export class ModuleOperationalService {
       throw error;
     }
   }
+
+  /**
+   * 获取所有周运营数据（用于运营数据看板）
+   */
+  async getAllWeeklyData(filters?: {
+    hospital_id?: string;
+    module_name?: string;
+    year?: number;
+    week_number?: number;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ data: any[]; total: number }> {
+    try {
+      // Base query for count (without JOIN to avoid GROUP BY issues)
+      let countQuery = db('module_weekly_data');
+
+      if (filters?.hospital_id) {
+        countQuery = countQuery.where('hospital_id', filters.hospital_id);
+      }
+      if (filters?.module_name) {
+        countQuery = countQuery.where('module_name', filters.module_name);
+      }
+      if (filters?.year) {
+        countQuery = countQuery.where('year', filters.year);
+      }
+      if (filters?.week_number) {
+        countQuery = countQuery.where('week_number', filters.week_number);
+      }
+
+      const countResult = await countQuery.count('* as count').first();
+      const total = Number(countResult?.count) || 0;
+
+      // Data query with JOIN
+      let dataQuery = db('module_weekly_data')
+        .leftJoin('hospitals', 'module_weekly_data.hospital_id', 'hospitals.id')
+        .select(
+          'module_weekly_data.*',
+          'hospitals.name as hospital_name'
+        );
+
+      if (filters?.hospital_id) {
+        dataQuery = dataQuery.where('module_weekly_data.hospital_id', filters.hospital_id);
+      }
+      if (filters?.module_name) {
+        dataQuery = dataQuery.where('module_weekly_data.module_name', filters.module_name);
+      }
+      if (filters?.year) {
+        dataQuery = dataQuery.where('module_weekly_data.year', filters.year);
+      }
+      if (filters?.week_number) {
+        dataQuery = dataQuery.where('module_weekly_data.week_number', filters.week_number);
+      }
+
+      const limit = filters?.limit || 100;
+      const offset = filters?.offset || 0;
+
+      const data = await dataQuery
+        .orderBy([
+          { column: 'module_weekly_data.year', order: 'desc' },
+          { column: 'module_weekly_data.week_number', order: 'desc' },
+        ])
+        .limit(limit)
+        .offset(offset);
+
+      return { data, total };
+    } catch (error) {
+      logger.error('Get all weekly data error:', error);
+      throw error;
+    }
+  }
 }
 
 export const moduleOperationalService = new ModuleOperationalService();

@@ -33,14 +33,14 @@ import {
   type RoleDefinition,
 } from "@/utils/rolePermissions";
 import type { DbRole, NavigationMenu } from "../types";
+import { TreePermissionConfig } from "@/components/permissions/TreePermissionConfig";
 
 // 导航菜单列表（用于角色权限配置）
 const navigationMenus: NavigationMenu[] = [
   { url: "/", label: "管理驾驶舱" },
   { url: "/operation-dashboard", label: "运营数据看板" },
   { url: "/projects", label: "项目运营管理" },
-  { url: "/product-modules", label: "模块数据中心" },
-  { url: "/data-entry", label: "数据录入" },
+  { url: "/weekly-reports", label: "周报管理" },
   { url: "/time-statistics", label: "工时管理" },
   { url: "/faq", label: "FAQ知识库" },
   { url: "/data-maintenance", label: "数据维护" },
@@ -69,12 +69,19 @@ export default function RoleSettings({ allRoles, setAllRoles, dbRoles, setDbRole
   // 角色权限映射（从数据库加载）
   const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>({});
 
+  // 角色二级权限映射（从数据库加载）
+  const [roleSecondaryPermissions, setRoleSecondaryPermissions] = useState<Record<string, Record<string, string[]>>>({});
+
   // 从API加载角色权限
   useEffect(() => {
     const loadPermissions = async () => {
       try {
         const permissions = await apiClient.getAllRolePermissions();
         setRolePermissions(permissions);
+
+        // 加载二级权限
+        const secondaryPermissions = await apiClient.getAllRoleSecondaryPermissions();
+        setRoleSecondaryPermissions(secondaryPermissions);
       } catch (error) {
         // 加载权限失败时静默处理
       }
@@ -346,13 +353,16 @@ export default function RoleSettings({ allRoles, setAllRoles, dbRoles, setDbRole
                     variant="ghost"
                     className={cn(
                       "flex-1 justify-start h-8",
-                      selectedRole === role.key && "text-primary-foreground hover:bg-primary/90"
+                      selectedRole === role.key && "text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                     )}
                     onClick={() => handleSelectRole(role.key)}
                   >
                     <Badge
-                      variant="outline"
-                      className={cn("mr-2 px-2 py-0.5", role.class)}
+                      variant={selectedRole === role.key ? "secondary" : "outline"}
+                      className={cn(
+                        "mr-2 px-2 py-0.5",
+                        selectedRole === role.key ? "bg-primary-foreground/20 text-primary-foreground border-primary-foreground/30" : role.class
+                      )}
                     >
                       {role.name}
                     </Badge>
@@ -380,47 +390,42 @@ export default function RoleSettings({ allRoles, setAllRoles, dbRoles, setDbRole
           </div>
         </div>
 
-        {/* 菜单权限列表 */}
+        {/* 树形权限配置 */}
         <div className="lg:col-span-3">
-          <div className="space-y-3">
-            <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              可访问的菜单
-            </Label>
-            {selectedRole ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {navigationMenus.map((menu) => {
-                  const isChecked = rolePermissions[selectedRole]?.includes(menu.url) ?? false;
-                  return (
-                    <div
-                      key={menu.url}
-                      className={cn(
-                        "flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-pointer hover:bg-accent/50",
-                        isChecked ? "border-primary/50 bg-primary/5" : "border-border"
-                      )}
-                      onClick={() => toggleRoleMenu(selectedRole, menu.url)}
-                    >
-                      <Checkbox
-                        id={`${selectedRole}-${menu.url}`}
-                        checked={isChecked}
-                        onCheckedChange={() => toggleRoleMenu(selectedRole, menu.url)}
-                        className="h-4 w-4"
-                      />
-                      <label
-                        htmlFor={`${selectedRole}-${menu.url}`}
-                        className="flex-1 cursor-pointer font-medium"
-                      >
-                        {menu.label}
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-center text-muted-foreground py-8">
+          {selectedRole ? (
+            <TreePermissionConfig
+              roleName={selectedRole}
+              roleId={selectedRoleId}
+              primaryMenus={navigationMenus}
+              rolePermissions={rolePermissions}
+              secondaryPermissions={roleSecondaryPermissions[selectedRole] || {}}
+              onPrimaryPermissionChange={(url) => toggleRoleMenu(selectedRole, url)}
+              onSecondaryPermissionsChange={async (pageKey, permissions) => {
+                if (!selectedRoleId) return;
+
+                try {
+                  await apiClient.setRoleSecondaryPermissions(selectedRoleId, pageKey, permissions);
+
+                  // 更新本地状态
+                  setRoleSecondaryPermissions(prev => ({
+                    ...prev,
+                    [selectedRole]: {
+                      ...prev[selectedRole],
+                      [pageKey]: permissions
+                    }
+                  }));
+                } catch (error: any) {
+                  toast.error(error.response?.data?.error || '更新二级权限失败');
+                }
+              }}
+            />
+          ) : (
+            <Card className="p-8">
+              <div className="text-center text-muted-foreground">
                 请先选择一个角色
               </div>
-            )}
-          </div>
+            </Card>
+          )}
         </div>
       </div>
     </Card>

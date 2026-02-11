@@ -96,35 +96,43 @@ export class OperationStatusRepository extends BaseRepository<OperationStatus> {
   }
 
   /**
-   * 检查状态是否被医院使用
-   * 注：目前 hospitals 表暂无 operation_status 字段，返回 false
+   * 检查状态是否被模块使用
    */
   async isStatusInUse(statusId: string): Promise<boolean> {
-    // TODO: 当 hospitals 表添加 operation_status 字段后启用
-    // const status = await this.findById(statusId);
-    // if (!status) return false;
-    // const count = await db('hospitals')
-    //   .where('operation_status', status.value)
-    //   .count('* as count')
-    //   .first();
-    // return Number(count?.count) > 0;
-    return false;
+    const status = await this.findById(statusId);
+    if (!status) return false;
+
+    const count = await db('modules')
+      .where('status', status.value)
+      .count('* as count')
+      .first();
+
+    return Number(count?.count) > 0;
   }
 
   /**
-   * 获取使用该状态的医院数量
-   * 注：目前 hospitals 表暂无 operation_status 字段，返回 0
+   * 获取使用该状态的医院数量和模块数量
    */
-  async getUsageCount(statusId: string): Promise<number> {
-    // TODO: 当 hospitals 表添加 operation_status 字段后启用
-    // const status = await this.findById(statusId);
-    // if (!status) return 0;
-    // const count = await db('hospitals')
-    //   .where('operation_status', status.value)
-    //   .count('* as count')
-    //   .first();
-    // return Number(count?.count) || 0;
-    return 0;
+  async getUsageCount(statusId: string): Promise<{ hospitals: number; modules: number }> {
+    const status = await this.findById(statusId);
+    if (!status) return { hospitals: 0, modules: 0 };
+
+    // 统计使用该状态的模块数量
+    const moduleCount = await db('modules')
+      .where('status', status.value)
+      .count('* as count')
+      .first();
+
+    // 统计有模块使用该状态的医院数量
+    const hospitalCount = await db('modules')
+      .where('status', status.value)
+      .countDistinct('hospital_id as count')
+      .first();
+
+    return {
+      hospitals: Number(hospitalCount?.count) || 0,
+      modules: Number(moduleCount?.count) || 0,
+    };
   }
 
   /**
@@ -142,8 +150,11 @@ export class OperationStatusRepository extends BaseRepository<OperationStatus> {
 
     const inUse = await this.isStatusInUse(id);
     if (inUse) {
-      const count = await this.getUsageCount(id);
-      return { success: false, message: `该状态已被 ${count} 个医院使用，无法删除` };
+      const usage = await this.getUsageCount(id);
+      return {
+        success: false,
+        message: `该状态已被 ${usage.hospitals} 个医院的 ${usage.modules} 个模块使用，无法删除`
+      };
     }
 
     await this.delete(id);

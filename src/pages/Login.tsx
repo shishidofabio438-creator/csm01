@@ -71,10 +71,15 @@ export default function Login() {
       }
     } catch (error: any) {
       console.log('[Login] 登录错误:', error);
+      console.log('[Login] 错误响应:', error.response);
+      console.log('[Login] 错误数据:', error.response?.data);
 
       // 获取错误信息
       const statusCode = error.response?.status;
       const apiError = error.response?.data?.error || error.message || '';
+
+      console.log('[Login] 状态码:', statusCode);
+      console.log('[Login] API错误:', apiError);
 
       // 根据错误类型显示不同的提示
       if (

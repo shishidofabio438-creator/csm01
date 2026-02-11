@@ -1,6 +1,7 @@
 import db from '../database/connection';
 import { OperationLog } from '../types';
 import { logger } from '../app';
+import { v4 as uuidv4 } from 'uuid';
 
 export class OperationLogService {
   /**
@@ -47,6 +48,7 @@ export class OperationLogService {
   async createOperationLog(data: Omit<OperationLog, 'id' | 'created_at'>): Promise<OperationLog> {
     const [log] = await db('operation_logs')
       .insert({
+        id: uuidv4(),
         ...data,
         created_at: new Date(),
       })

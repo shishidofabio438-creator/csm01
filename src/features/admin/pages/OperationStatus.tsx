@@ -52,7 +52,10 @@ interface OperationStatusItem {
   color_key: string;
   is_system: boolean;
   sort_order: number;
-  usageCount?: number;
+  usageCount?: {
+    hospitals: number;
+    modules: number;
+  };
 }
 
 export default function OperationStatus() {
@@ -309,7 +312,14 @@ export default function OperationStatus() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  {status.usageCount || 0} 个医院
+                  {status.usageCount ? (
+                    <div className="text-sm">
+                      <div>{status.usageCount.hospitals} 个医院</div>
+                      <div className="text-muted-foreground">{status.usageCount.modules} 个模块</div>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">0 个医院</span>
+                  )}
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
@@ -324,13 +334,13 @@ export default function OperationStatus() {
                     </Button>
                     {status.is_system ? (
                       <span className="text-muted-foreground text-sm w-8 text-center">-</span>
-                    ) : (status.usageCount || 0) > 0 ? (
+                    ) : (status.usageCount && (status.usageCount.hospitals > 0 || status.usageCount.modules > 0)) ? (
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-muted-foreground cursor-not-allowed"
                         disabled
-                        title="有医院使用中，无法删除"
+                        title={`有 ${status.usageCount.hospitals} 个医院的 ${status.usageCount.modules} 个模块使用中，无法删除`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

@@ -215,4 +215,37 @@ router.get(
   }
 );
 
+/**
+ * GET /api/v1/weekly-data
+ * 获取所有周运营数据（用于运营数据看板）
+ */
+router.get(
+  '/weekly-data',
+  authenticateToken,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { hospital_id, module_name, year, week_number, limit, offset } = req.query;
+
+      const { data, total } = await moduleOperationalService.getAllWeeklyData({
+        hospital_id: hospital_id as string,
+        module_name: module_name as string,
+        year: year ? parseInt(year as string) : undefined,
+        week_number: week_number ? parseInt(week_number as string) : undefined,
+        limit: limit ? parseInt(limit as string) : 100,
+        offset: offset ? parseInt(offset as string) : 0,
+      });
+
+      res.json({
+        data,
+        total,
+        limit: limit ? parseInt(limit as string) : 100,
+        offset: offset ? parseInt(offset as string) : 0,
+      });
+    } catch (error: any) {
+      logger.error('Get all weekly data error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
+
 export default router;

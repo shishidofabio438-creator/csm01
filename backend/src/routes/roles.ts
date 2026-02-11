@@ -5,7 +5,7 @@ import { AuthenticatedRequest } from '../types';
 import db from '../database/connection';
 import { logger } from '../app';
 import { v4 as uuidv4 } from 'uuid';
-import { rolePermissionRepository } from '../repositories';
+import { rolePermissionRepository, roleSecondaryPermissionRepository } from '../repositories';
 
 const router = Router();
 
@@ -48,6 +48,20 @@ router.get('/permissions', authenticateToken, async (req: AuthenticatedRequest, 
     res.json({ permissions });
   } catch (error: any) {
     logger.error('Get role permissions error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * GET /api/roles/secondary-permissions
+ * 获取所有角色的二级权限配置
+ */
+router.get('/secondary-permissions', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const permissions = await roleSecondaryPermissionRepository.getAllRoleSecondaryPermissions();
+    res.json({ permissions });
+  } catch (error: any) {
+    logger.error('Get role secondary permissions error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -147,6 +161,84 @@ router.post('/:id/permissions/toggle', authenticateToken, authorize(['admin']), 
     });
   } catch (error: any) {
     logger.error('Toggle role permission error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /api/roles/:id/secondary-permissions
+ * 获取角色的二级权限
+ */
+router.get('/:id/secondary-permissions', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = await db('roles').where('id', req.params.id).first();
+    if (!role) {
+      return res.status(404).json({ error: 'Role not found' });
+    }
+
+    const permissions = await roleSecondaryPermissionRepository.getPermissionsByRoleId(req.params.id);
+    res.json({ permissions });
+  } catch (error: any) {
+    logger.error('Get role secondary permissions error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/**
+ * PUT /api/roles/:id/secondary-permissions/:pageKey
+ * 设置角色在某个页面的二级权限 - 仅admin
+ */
+router.put('/:id/secondary-permissions/:pageKey', authenticateToken, authorize(['admin']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { permissions } = req.body;
+    if (!Array.isArray(permissions)) {
+      return res.status(400).json({ error: 'permissions must be an array' });
+    }
+
+    const role = await db('roles').where('id', req.params.id).first();
+    if (!role) {
+      return res.status(404).json({ error: 'Role not found' });
+    }
+
+    await roleSecondaryPermissionRepository.setPagePermissions(req.params.id, req.params.pageKey, permissions);
+    logger.info(`Role secondary permissions updated: ${role.name} ${req.params.pageKey} -> ${permissions.join(', ')}`);
+
+    res.json({ message: 'Secondary permissions updated successfully', permissions });
+  } catch (error: any) {
+    logger.error('Update role secondary permissions error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * POST /api/roles/:id/secondary-permissions/toggle
+ * 切换角色的单个二级权限 - 仅admin
+ */
+router.post('/:id/secondary-permissions/toggle', authenticateToken, authorize(['admin']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { pageKey, secondaryKey } = req.body;
+    if (!pageKey || !secondaryKey) {
+      return res.status(400).json({ error: 'pageKey and secondaryKey are required' });
+    }
+
+    const role = await db('roles').where('id', req.params.id).first();
+    if (!role) {
+      return res.status(404).json({ error: 'Role not found' });
+    }
+
+    const hasPermission = await roleSecondaryPermissionRepository.togglePermission(req.params.id, pageKey, secondaryKey);
+    logger.info(`Role secondary permission toggled: ${role.name} ${pageKey}/${secondaryKey} -> ${hasPermission ? 'added' : 'removed'}`);
+
+    // 返回更新后的该页面的权限列表
+    const permissions = await roleSecondaryPermissionRepository.getPermissionsByRoleId(req.params.id);
+
+    res.json({
+      message: hasPermission ? 'Permission added' : 'Permission removed',
+      hasPermission,
+      permissions: permissions[pageKey] || []
+    });
+  } catch (error: any) {
+    logger.error('Toggle role secondary permission error:', error);
     res.status(500).json({ error: error.message });
   }
 });
